@@ -5,9 +5,9 @@ from dataclasses import dataclass, replace
 import json
 import os
 from pathlib import Path
-from urllib.parse import urlsplit
 import sys
 import time
+from urllib.parse import urlsplit
 
 from dailynews.core.models import NormalizedItem
 from dailynews.core.pipeline import DEFAULT_MAX_SELECTED, SourceCaps

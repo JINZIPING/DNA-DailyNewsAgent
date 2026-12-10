@@ -55,8 +55,11 @@ class OpenRouterClient:
             raise RuntimeError("OpenRouter request timed out.") from exc
 
         choice = response_payload["choices"][0]
-        usage = response_payload.get("usage") or {}
-        reasoning_tokens = (usage.get("completion_tokens_details") or {}).get("reasoning_tokens")
+        usage = response_payload.get("usage")
+        if not isinstance(usage, dict):
+            usage = {}
+        details = usage.get("completion_tokens_details")
+        reasoning_tokens = details.get("reasoning_tokens") if isinstance(details, dict) else None
         print(
             f"OpenRouter usage: prompt={usage.get('prompt_tokens')} completion={usage.get('completion_tokens')} "
             f"reasoning={reasoning_tokens} finish_reason={choice.get('finish_reason')}"

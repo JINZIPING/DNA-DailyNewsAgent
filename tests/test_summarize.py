@@ -87,6 +87,19 @@ class OpenRouterResponseTest(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, "max_tokens"):
                 self.client().generate_json("s", "u")
 
+    def test_malformed_usage_does_not_break_summarize(self) -> None:
+        response = mock.MagicMock()
+        response.__enter__.return_value.read.return_value = json.dumps(
+            {
+                "choices": [{"finish_reason": "stop", "message": {"content": '{"headline": "h"}'}}],
+                "usage": {"prompt_tokens": 1, "completion_tokens_details": "n/a"},
+            }
+        ).encode()
+        with mock.patch.object(openrouter.request, "urlopen", return_value=response), mock.patch(
+            "builtins.print"
+        ):
+            self.assertEqual(self.client().generate_json("s", "u"), {"headline": "h"})
+
 
 if __name__ == "__main__":
     unittest.main()
