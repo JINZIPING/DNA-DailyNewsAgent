@@ -20,6 +20,24 @@
     { "term": "cursor", "weight": 6 },
     { "term": "大模型", "weight": 6 },
     { "term": "智能体", "weight": 8 },
-    { "term": "开源", "weight": 4 }
+    { "term": "开源", "weight": 4 },
+    { "term": "agent harness", "weight": 8 },
+    { "term": "managed agents", "weight": 8 },
+    { "term": "agent infrastructure", "weight": 8 },
+    { "term": "agent sdk", "weight": 7 },
+    { "term": "agent runtime", "weight": 7 },
+    { "term": "agent identity", "weight": 7 },
+    { "term": "context engineering", "weight": 7 },
+    { "term": "multi-agent", "weight": 6 },
+    { "term": "sandbox", "weight": 6 },
+    { "term": "microvm", "weight": 6 },
+    { "term": "tool use", "weight": 6 },
+    { "term": "tool calling", "weight": 6 },
+    { "term": "async tools", "weight": 6 },
+    { "term": "agent memory", "weight": 6 },
+    { "term": "智能体基础设施", "weight": 8 },
+    { "term": "上下文工程", "weight": 7 },
+    { "term": "沙箱", "weight": 6 },
+    { "term": "多智能体", "weight": 6 }
   ]
 }

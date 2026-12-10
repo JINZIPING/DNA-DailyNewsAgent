@@ -121,6 +121,24 @@
       "type": "rss",
       "name": "Anthropic Engineering",
       "url": "https://raw.githubusercontent.com/Olshansk/rss-feeds/main/feeds/feed_anthropic_engineering.xml",
+      "enabled": false,
+      "max_items": 10,
+      "max_selected": 1
+    },
+    {
+      "id": "claude-dev-blog",
+      "type": "rss",
+      "name": "Anthropic Engineering (claude.dev)",
+      "url": "https://claude.dev/rss.xml",
+      "enabled": true,
+      "max_items": 10,
+      "max_selected": 1
+    },
+    {
+      "id": "claude-changelog-mirror",
+      "type": "rss",
+      "name": "Claude Changelog (mirror)",
+      "url": "https://raw.githubusercontent.com/Olshansk/rss-feeds/main/feeds/feed_claude_changelog.xml",
       "enabled": true,
       "max_items": 10,
       "max_selected": 1
