@@ -1,13 +1,16 @@
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass
 import json
 from pathlib import Path
 import sys
+import time
 
 from dailynews.core.models import NormalizedItem
 from dailynews.core.pipeline import DEFAULT_MAX_SELECTED, SourceCaps
 from dailynews.core.retry import truncate
+from dailynews.core.stats import SourceStat
 from dailynews.ingest.agentmail import fetch_messages
 from dailynews.ingest.rss import fetch_rss_items
 from dailynews.ingest.rsshub import (
@@ -68,30 +71,42 @@ def collect_sources(
     *,
     rsshub_image: str = DEFAULT_RSSHUB_IMAGE,
     rsshub_port: int = DEFAULT_RSSHUB_PORT,
+    stats: dict[str, SourceStat] | None = None,
 ) -> list[NormalizedItem]:
+    """Collect every enabled source; a failing source is reported and skipped.
+
+    When stats is given, it is filled with one SourceStat per enabled source.
+    """
     enabled = [source for source in sources if source.enabled]
+    stats = stats if stats is not None else {}
+    for source in enabled:
+        stats[source.id] = SourceStat(id=source.id, name=source.name)
     items: list[NormalizedItem] = []
+
+    def run(source: SourceConfig, collect: Callable[[], list[NormalizedItem]]) -> None:
+        started = time.monotonic()
+        try:
+            collected = collect()
+            items.extend(collected)
+            stats[source.id].fetched = len(collected)
+        except Exception as exc:
+            stats[source.id].error = _report_source_error(source, exc)
+        stats[source.id].duration_s = round(time.monotonic() - started, 2)
 
     for source in enabled:
         if source.type == "rsshub":
             continue
-        try:
-            items.extend(_collect_source(source))
-        except Exception as exc:
-            _report_source_error(source, exc)
+        run(source, lambda source=source: _collect_source(source))
 
     rsshub_sources = [source for source in enabled if source.type == "rsshub"]
     if rsshub_sources:
         try:
             with temporary_rsshub(image=rsshub_image, port=rsshub_port) as base_url:
                 for source in rsshub_sources:
-                    try:
-                        items.extend(_collect_rsshub_source(source, base_url))
-                    except Exception as exc:
-                        _report_source_error(source, exc)
+                    run(source, lambda source=source: _collect_rsshub_source(source, base_url))
         except Exception as exc:
             for source in rsshub_sources:
-                _report_source_error(source, exc)
+                stats[source.id].error = _report_source_error(source, exc)
 
     return items
 
@@ -121,8 +136,10 @@ def _collect_rsshub_source(source: SourceConfig, base_url: str) -> list[Normaliz
     return normalize_records(records, source_id=source.id, source_type=source.type)
 
 
-def _report_source_error(source: SourceConfig, error: Exception) -> None:
-    print(f"Source '{source.id}' failed: {truncate(str(error))}", file=sys.stderr)
+def _report_source_error(source: SourceConfig, error: Exception) -> str:
+    message = truncate(str(error))
+    print(f"Source '{source.id}' failed: {message}", file=sys.stderr)
+    return message
 
 
 def filter_agentmail_response(

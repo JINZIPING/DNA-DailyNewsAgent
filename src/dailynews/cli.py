@@ -1,10 +1,23 @@
 from __future__ import annotations
 
 import argparse
+from datetime import datetime, timezone
 import json
 from pathlib import Path
 
-from dailynews.core.models import NormalizedItem
+from dailynews.core.models import NormalizedItem, RankedItem
+from dailynews.core.stats import (
+    DEFAULT_ALERT_AFTER_DAYS,
+    SourceStat,
+    alerts,
+    fill_counts,
+    format_summary,
+    format_table,
+    load_state,
+    save_state,
+    stats_payload,
+    update_health,
+)
 from dailynews.core.pipeline import prepare_items
 from dailynews.ingest.agentmail import fetch_messages, message_summaries
 from dailynews.ingest.collector import collect_sources, load_sources, source_caps
@@ -83,6 +96,12 @@ def _main() -> None:
     prepare.add_argument("--max-per-source", type=int, default=3)
     prepare.add_argument("--rsshub-port", type=int, default=DEFAULT_RSSHUB_PORT)
     prepare.add_argument("--rsshub-image", default=DEFAULT_RSSHUB_IMAGE)
+    prepare.add_argument(
+        "--stats-out",
+        help="Write per-source stats JSON here, plus a Markdown table next to it (.md).",
+    )
+    prepare.add_argument("--state", help="Cross-day source health state file (read and updated).")
+    prepare.add_argument("--alert-after-days", type=int, default=DEFAULT_ALERT_AFTER_DAYS)
     summarize = subparsers.add_parser("summarize")
     summarize.add_argument("--in", dest="input_path", required=True)
     summarize.add_argument("--out", dest="output_path", required=True)
@@ -90,6 +109,7 @@ def _main() -> None:
     render = subparsers.add_parser("render-email")
     render.add_argument("--in", dest="input_path", required=True)
     render.add_argument("--out", dest="output_path", required=True)
+    render.add_argument("--stats", help="Source stats JSON from prepare; its alerts become an email footer line.")
     send = subparsers.add_parser("send-email")
     send.add_argument("--brief", required=True)
     send.add_argument("--html", required=True)
@@ -144,10 +164,12 @@ def _main() -> None:
 
     if args.command == "prepare":
         sources = load_sources(args.sources)
+        stats: dict[str, SourceStat] = {}
         items = collect_sources(
             sources,
             rsshub_image=args.rsshub_image,
             rsshub_port=args.rsshub_port,
+            stats=stats,
         )
         hot_words = _load_hot_words(args.hot_words)
         ranked = prepare_items(
@@ -162,6 +184,7 @@ def _main() -> None:
             caps=source_caps(sources),
         )
         _write_json(args.out, [item.to_dict() for item in ranked])
+        _report_source_stats(stats, items, ranked, args)
         return
 
     if args.command == "summarize":
@@ -179,7 +202,12 @@ def _main() -> None:
         payload = _read_json(args.input_path)
         if not isinstance(payload, dict):
             raise RuntimeError("Brief input must be a JSON object.")
-        html = render_email(DailyBrief.from_dict(payload))
+        source_alerts: list[str] = []
+        if args.stats and Path(args.stats).exists():
+            stats_payload_in = _read_json(args.stats)
+            if isinstance(stats_payload_in, dict):
+                source_alerts = [str(alert) for alert in stats_payload_in.get("alerts", [])]
+        html = render_email(DailyBrief.from_dict(payload), source_alerts=source_alerts)
         _write_text(args.output_path, html)
         return
 
@@ -197,6 +225,27 @@ def _main() -> None:
             )
         )
         print(json.dumps(response, indent=2))
+
+
+def _report_source_stats(
+    stats: dict[str, SourceStat],
+    items: list[NormalizedItem],
+    ranked: list[RankedItem],
+    args: argparse.Namespace,
+) -> None:
+    fill_counts(stats, items, ranked)
+    if args.state:
+        today = datetime.now(timezone.utc).date().isoformat()
+        save_state(args.state, update_health(stats, load_state(args.state), today=today))
+    print(format_table(stats))
+    for alert in alerts(stats, alert_after_days=args.alert_after_days):
+        print(f"::warning::Source alert: {alert}")
+    if args.stats_out:
+        _write_json(args.stats_out, stats_payload(stats, alert_after_days=args.alert_after_days))
+        _write_text(
+            str(Path(args.stats_out).with_suffix(".md")),
+            format_summary(stats, alert_after_days=args.alert_after_days),
+        )
 
 
 def _emit_json(data: object, *, output_path: str | None) -> None:

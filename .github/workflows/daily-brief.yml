@@ -59,6 +59,16 @@ jobs:
       - name: Pull RSSHub image
         run: docker pull diygod/rsshub:chromium-bundled
 
+      # Cross-day source health (consecutive zero-item days). Each run saves a new cache entry;
+      # restore-keys picks the newest one, so the state rolls forward day by day.
+      - name: Restore source health state
+        uses: actions/cache/restore@v6
+        with:
+          path: state/
+          key: source-health-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: |
+            source-health-
+
       - name: Prepare ranked stories
         run: |
           uv run dailynews prepare \
@@ -70,7 +80,21 @@ jobs:
             --min-sources 2 \
             --max-per-source 3 \
             --limit 7 \
-            --out output/ranked.json
+            --out output/ranked.json \
+            --stats-out output/source-stats.json \
+            --state state/source-health.json \
+            --alert-after-days 3
+
+      - name: Save source health state
+        if: always() && hashFiles('state/source-health.json') != ''
+        uses: actions/cache/save@v6
+        with:
+          path: state/
+          key: source-health-${{ github.run_id }}-${{ github.run_attempt }}
+
+      - name: Publish source stats to job summary
+        if: always() && hashFiles('output/source-stats.md') != ''
+        run: cat output/source-stats.md >> "$GITHUB_STEP_SUMMARY"
 
       - name: Generate daily brief
         run: |
@@ -83,7 +107,8 @@ jobs:
         run: |
           uv run dailynews render-email \
             --in output/brief.json \
-            --out output/brief.html
+            --out output/brief.html \
+            --stats output/source-stats.json
 
       - name: Validate generated output
         run: |

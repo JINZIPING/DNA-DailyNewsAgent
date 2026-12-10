@@ -6,6 +6,8 @@ dist/
 wheels/
 *.egg-info
 tmp/
+state/
+output/
 .playwright-cli/
 
 # Virtual environments
