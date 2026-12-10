@@ -75,6 +75,8 @@ dailynews send-email --brief output/brief.json --html output/brief.html --to "$D
 
 `prepare` prints a per-source table (fetched, after dedupe, selected, error, duration, consecutive zero-item days) and writes it to `--stats-out` as JSON plus a Markdown copy. `--state` keeps a dated per-source history across runs; a source with 0 items for `--alert-after-days` (default 3) days is flagged in the table, the Actions job summary, and a footer line of the email.
 
+`prepare --sent state/sent.json` drops every URL sent in the last 14 days before ranking, in every window, and prints the window it used. After a successful send, `record-sent --brief output/brief.json --state state/sent.json` stores the brief's URLs; it never writes when a test recipient is set.
+
 Network calls to RSS feeds, OpenRouter and Resend retry transient failures up to 3 times with exponential backoff. A failing source is skipped for the day. If OpenRouter still fails, the brief is sent as a headline list without LLM summaries.
 
 Run the unit tests:
@@ -105,7 +107,7 @@ Human-readable source notes live in [`docs/sources.md`](./docs/sources.md).
 
 Ranking hot words live in [`config/ranking.json`](./config/ranking.json). Increase a term's weight to push matching stories higher.
 
-Each source can set `max_items` (how many of its newest items are fetched and may enter ranking; the older `limit` key is still read) and `max_selected` (how many of its items may enter the brief, default 2).
+Each source can set `max_items` (how many of its newest items are fetched and may enter ranking; the older `limit` key is still read) and `max_selected` (how many of its items may enter the brief, default 2). `max_items` only limits what is fetched and ranked; `max_selected` is what limits a source's daily items in the brief.
 
 AgentMail sources can define `exclude_subject_prefixes` to filter signup, verification, welcome, and test messages before ranking.
 
@@ -148,7 +150,7 @@ DAILYNEWS_RECIPIENT
 DAILYNEWS_EXTRA_RECIPIENTS   (optional, comma-separated)
 ```
 
-The workflow uploads generated artifacts from `output/` (including `source-stats.json`) for seven days, appends the per-source table to the job summary, and carries `state/source-health.json` between runs with `actions/cache`.
+The workflow uploads generated artifacts from `output/` (including `source-stats.json`) for seven days, appends the per-source table to the job summary, and carries `state/` (`source-health.json`, `sent.json`) between runs with `actions/cache`.
 
 ## Project Layout
 
