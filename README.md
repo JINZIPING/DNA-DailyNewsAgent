@@ -53,20 +53,34 @@ dailynews prepare \
   --sources config/sources.json \
   --hot-words config/ranking.json \
   --since-hours 24 \
-  --fallback-hours 72 \
-  --min-items 3 \
+  --fallback-hours 120 \
+  --min-items 7 \
   --min-sources 2 \
   --max-per-source 3 \
-  --limit 7 \
-  --out output/ranked.json
+  --limit 9 \
+  --out output/ranked.json \
+  --stats-out output/source-stats.json \
+  --state state/source-health.json
 ```
 
 Generate and send the email:
 
 ```bash
-dailynews summarize --in output/ranked.json --out output/brief.json --max-items 7
-dailynews render-email --in output/brief.json --out output/brief.html
+dailynews summarize --in output/ranked.json --out output/brief.json --max-items 9
+dailynews render-email --in output/brief.json --out output/brief.html --stats output/source-stats.json
 dailynews send-email --brief output/brief.json --html output/brief.html --to "$DAILYNEWS_RECIPIENT"
+```
+
+`send-email` sends to `--to` (default `$DAILYNEWS_RECIPIENT`) plus `$DAILYNEWS_EXTRA_RECIPIENTS`. With `--test-recipient` (or `$DAILYNEWS_TEST_RECIPIENT`) it sends only to that one address, ignores both recipient settings, and prefixes the subject with `[TEST]`.
+
+`prepare` prints a per-source table (fetched, after dedupe, selected, error, duration, consecutive zero-item days) and writes it to `--stats-out` as JSON plus a Markdown copy. `--state` keeps a dated per-source history across runs; a source with 0 items for `--alert-after-days` (default 3) days is flagged in the table, the Actions job summary, and a footer line of the email.
+
+Network calls to RSS feeds, OpenRouter and Resend retry transient failures up to 3 times with exponential backoff. A failing source is skipped for the day. If OpenRouter still fails, the brief is sent as a headline list without LLM summaries.
+
+Run the unit tests:
+
+```bash
+uv run python -m unittest discover -s tests
 ```
 
 Useful source checks:
@@ -83,13 +97,15 @@ Runtime sources live in [`config/sources.json`](./config/sources.json).
 
 Supported source types:
 
-- `rss`: direct RSS or Atom feed.
+- `rss`: direct RSS 2.0 or Atom feed.
 - `rsshub`: starts a temporary local RSSHub Docker container and fetches the route.
 - `agentmail`: reads inbound newsletter messages from AgentMail.
 
 Human-readable source notes live in [`docs/sources.md`](./docs/sources.md).
 
 Ranking hot words live in [`config/ranking.json`](./config/ranking.json). Increase a term's weight to push matching stories higher.
+
+Each source can set `max_items` (how many of its newest items are fetched and may enter ranking; the older `limit` key is still read) and `max_selected` (how many of its items may enter the brief, default 2).
 
 AgentMail sources can define `exclude_subject_prefixes` to filter signup, verification, welcome, and test messages before ranking.
 
@@ -103,13 +119,20 @@ Use this file when you want another AI agent to operate the project without redi
 
 Workflow: [`.github/workflows/daily-brief.yml`](./.github/workflows/daily-brief.yml)
 
-Triggers:
+Triggers (the only ones; push and pull request events never send email):
 
-- Daily at `00:00 UTC`, which is `08:00` China Standard Time.
-- Manual `workflow_dispatch`.
-- Pull requests targeting `main`.
+- Daily at `00:17 UTC`, which is `08:17` China Standard Time / Singapore Time.
+- Manual `workflow_dispatch`, with an optional `test_recipient` input:
 
-PR runs execute the same prepare, summarize, render, validate, and email-send path. Secret-backed PR verification only runs for branches inside this repository; fork PRs are skipped.
+```bash
+gh workflow run daily-brief.yml --ref <branch> -f test_recipient=you@example.com
+```
+
+A test run sends only to `test_recipient` with a `[TEST]` subject; the real recipient secrets are not passed to the send step.
+
+Unit tests run in a separate [`tests.yml`](./.github/workflows/tests.yml) workflow on pushes to `main` and on pull requests. It uses no secrets and cannot send email.
+
+[`keepalive.yml`](./.github/workflows/keepalive.yml) commits a timestamp to `.github/keepalive` once a month so GitHub does not disable the daily schedule after 60 days without repository activity.
 
 Required Actions secrets:
 
@@ -122,9 +145,10 @@ OPENROUTER_API_KEY
 OPENROUTER_BASE_URL
 OPENROUTER_MODEL
 DAILYNEWS_RECIPIENT
+DAILYNEWS_EXTRA_RECIPIENTS   (optional, comma-separated)
 ```
 
-The workflow uploads generated artifacts from `output/` for seven days.
+The workflow uploads generated artifacts from `output/` (including `source-stats.json`) for seven days, appends the per-source table to the job summary, and carries `state/source-health.json` between runs with `actions/cache`.
 
 ## Project Layout
 
