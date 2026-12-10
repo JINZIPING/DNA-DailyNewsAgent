@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from datetime import datetime, time, timezone
 from email.utils import parsedate_to_datetime
 from html import unescape
 import re
@@ -85,7 +86,9 @@ def _parse_atom(feed: ET.Element, *, url: str, limit: int) -> list[RssItem]:
             RssItem(
                 title=title,
                 url=entry_url,
-                published_at=_text(entry, f"{ATOM_NS}published") or _text(entry, f"{ATOM_NS}updated"),
+                published_at=_normalize_atom_date(
+                    _text(entry, f"{ATOM_NS}published") or _text(entry, f"{ATOM_NS}updated")
+                ),
                 summary=summary,
                 categories=[
                     category.get("term", "").strip()
@@ -134,9 +137,31 @@ def _normalize_date(value: str) -> str:
     if not value:
         return ""
     try:
-        return parsedate_to_datetime(value).isoformat()
+        return _end_of_day_if_midnight(parsedate_to_datetime(value)).isoformat()
     except (TypeError, ValueError, OverflowError):
         return value
+
+
+def _normalize_atom_date(value: str) -> str:
+    try:
+        parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+    except ValueError:
+        return value
+    if parsed.tzinfo is None:
+        parsed = parsed.replace(tzinfo=timezone.utc)
+    adjusted = _end_of_day_if_midnight(parsed)
+    return adjusted.isoformat() if adjusted != parsed else value
+
+
+def _end_of_day_if_midnight(value: datetime) -> datetime:
+    """Feeds that only know the day (a bare date, or a midnight timestamp) mean "sometime that day".
+
+    Read that as the end of the day, so a post dated yesterday is not already 24h+ old when the
+    00:17 UTC run starts.
+    """
+    if value.time() == time(0):
+        return value.replace(hour=23, minute=59, second=59)
+    return value
 
 
 def _clean_html(value: str) -> str:

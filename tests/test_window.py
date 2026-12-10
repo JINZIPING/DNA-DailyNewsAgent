@@ -1,6 +1,10 @@
 import unittest
+from datetime import datetime, timezone
 
-from dailynews.core.pipeline import prepare_items, widening_windows
+from dailynews.core.pipeline import filter_recent, prepare_items, widening_windows
+from dailynews.ingest.rss import parse_feed
+
+from dailynews.core.models import NormalizedItem
 
 from helpers import make_item
 
@@ -44,6 +48,36 @@ class WideningWindowTest(unittest.TestCase):
         ranked = prepare_items(items, since_hours=24, fallback_hours=120, min_items=7, min_sources=3, limit=9)
 
         self.assertEqual({item.item.id for item in ranked}, {"a-0", "b-0"})
+
+
+class DateOnlyFeedTest(unittest.TestCase):
+    def test_post_dated_yesterday_is_inside_the_00_17_utc_window(self) -> None:
+        feed = (
+            '<rss version="2.0"><channel><title>Research</title>'
+            "<item><title>Multi-agent governance</title><link>https://example.com/governance</link>"
+            "<pubDate>Wed, 09 Dec 2026 00:00:00 +0000</pubDate></item>"
+            "<item><title>Older</title><link>https://example.com/older</link>"
+            "<pubDate>Tue, 08 Dec 2026 00:00:00 +0000</pubDate></item>"
+            "</channel></rss>"
+        )
+        items = [
+            NormalizedItem(
+                id=str(index),
+                source_id="research",
+                source_type="rss",
+                source_name="Research",
+                title=entry.title,
+                url=entry.url,
+                published_at=entry.published_at,
+                summary="",
+                content="",
+            )
+            for index, entry in enumerate(parse_feed(feed))
+        ]
+
+        recent = filter_recent(items, since_hours=24, now=datetime(2026, 12, 10, 0, 17, tzinfo=timezone.utc))
+
+        self.assertEqual([item.title for item in recent], ["Multi-agent governance"])
 
 
 if __name__ == "__main__":
