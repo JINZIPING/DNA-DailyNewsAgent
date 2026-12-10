@@ -6,6 +6,7 @@ from pathlib import Path
 import sys
 
 from dailynews.core.models import NormalizedItem
+from dailynews.core.retry import truncate
 from dailynews.ingest.agentmail import fetch_messages
 from dailynews.ingest.rss import fetch_rss_items
 from dailynews.ingest.rsshub import (
@@ -111,7 +112,7 @@ def _collect_rsshub_source(source: SourceConfig, base_url: str) -> list[Normaliz
 
 
 def _report_source_error(source: SourceConfig, error: Exception) -> None:
-    print(f"Source '{source.id}' failed: {error}", file=sys.stderr)
+    print(f"Source '{source.id}' failed: {truncate(str(error))}", file=sys.stderr)
 
 
 def filter_agentmail_response(

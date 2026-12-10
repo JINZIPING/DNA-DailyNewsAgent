@@ -8,6 +8,8 @@ from typing import Any
 from urllib import error, request
 import xml.etree.ElementTree as ET
 
+from dailynews.core.retry import http_error_body, with_retries
+
 
 AI_ERA_RSS_URL = "https://link.baai.ac.cn/@AI_era.rss"
 
@@ -108,12 +110,15 @@ def _atom_link(entry: ET.Element) -> str:
 
 def _fetch_text(url: str, *, timeout: int = 20) -> str:
     rss_request = request.Request(url, headers={"User-Agent": "DNA-DailyNewsAgent/2"})
-    try:
+
+    def fetch() -> str:
         with request.urlopen(rss_request, timeout=timeout) as response:
             return response.read().decode("utf-8")
+
+    try:
+        return with_retries(fetch, label=f"RSS {url}")
     except error.HTTPError as exc:
-        error_body = exc.read().decode("utf-8")
-        raise RuntimeError(f"RSS request failed: {error_body}") from exc
+        raise RuntimeError(f"RSS request failed: {http_error_body(exc)}") from exc
     except TimeoutError as exc:
         raise RuntimeError(f"RSS request timed out after {timeout}s: {url}") from exc
 

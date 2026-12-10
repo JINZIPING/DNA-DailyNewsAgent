@@ -4,6 +4,8 @@ import json
 import os
 from urllib import error, request
 
+from dailynews.core.retry import http_error_body, with_retries
+
 
 class OpenRouterClient:
     def __init__(
@@ -41,12 +43,15 @@ class OpenRouterClient:
             },
             method="POST",
         )
-        try:
+
+        def call() -> dict[str, object]:
             with request.urlopen(api_request, timeout=120) as response:
-                response_payload = json.loads(response.read().decode("utf-8"))
+                return json.loads(response.read().decode("utf-8"))
+
+        try:
+            response_payload = with_retries(call, label="OpenRouter")
         except error.HTTPError as exc:
-            error_body = exc.read().decode("utf-8")
-            raise RuntimeError(f"OpenRouter request failed: {error_body}") from exc
+            raise RuntimeError(f"OpenRouter request failed: {http_error_body(exc)}") from exc
         except TimeoutError as exc:
             raise RuntimeError("OpenRouter request timed out.") from exc
 

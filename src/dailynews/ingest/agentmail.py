@@ -5,6 +5,8 @@ import os
 from typing import Any
 from urllib import error, parse, request
 
+from dailynews.core.retry import http_error_body
+
 
 AGENTMAIL_API_BASE_URL = "https://api.agentmail.to/v0"
 
@@ -58,6 +60,5 @@ def _open_json(api_request: request.Request) -> dict[str, Any]:
         with request.urlopen(api_request, timeout=20) as response:
             response_body = response.read().decode("utf-8")
     except error.HTTPError as exc:
-        error_body = exc.read().decode("utf-8")
-        raise RuntimeError(f"AgentMail API request failed: {error_body}") from exc
+        raise RuntimeError(f"AgentMail API request failed: {http_error_body(exc)}") from exc
     return json.loads(response_body)
