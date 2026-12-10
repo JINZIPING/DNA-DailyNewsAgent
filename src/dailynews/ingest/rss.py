@@ -62,7 +62,7 @@ def parse_feed(text: str, *, url: str = "", limit: int = 25) -> list[RssItem]:
             RssItem(
                 title=title,
                 url=item_url,
-                published_at=_normalize_date(_text(item, "pubDate")),
+                published_at=normalize_date(_text(item, "pubDate")),
                 summary=summary,
                 categories=[category.text.strip() for category in item.findall("category") if category.text],
                 source=source,
@@ -133,7 +133,7 @@ def _text(node: ET.Element, tag: str) -> str:
     return child.text.strip()
 
 
-def _normalize_date(value: str) -> str:
+def normalize_date(value: str) -> str:
     if not value:
         return ""
     try:

@@ -102,6 +102,7 @@ Supported source types:
 - `rss`: direct RSS 2.0 or Atom feed.
 - `rsshub`: starts a temporary local RSSHub Docker container and fetches the route.
 - `agentmail`: reads inbound newsletter messages from AgentMail.
+- `tavily`: runs the `queries` of the source against the [Tavily Search API](https://docs.tavily.com/documentation/api-reference/endpoint/search) (basic depth, last day). Each query sets `max_items`, and optionally `topic` (`general` or `news`) and `include_domains`. At most 15 queries may be enabled in total, one credit each, to stay inside the free tier. Without `TAVILY_API_KEY` the source is skipped with one log line.
 
 Human-readable source notes live in [`docs/sources.md`](./docs/sources.md).
 
@@ -147,6 +148,7 @@ OPENROUTER_API_KEY
 OPENROUTER_BASE_URL
 OPENROUTER_MODEL
 DAILYNEWS_RECIPIENT
+TAVILY_API_KEY               (optional, enables the tavily source)
 DAILYNEWS_EXTRA_RECIPIENTS   (optional, comma-separated)
 ```
 

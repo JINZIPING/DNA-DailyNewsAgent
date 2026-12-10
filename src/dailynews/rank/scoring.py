@@ -48,6 +48,7 @@ SOURCE_WEIGHTS = {
     "langchain-blog": 14,
     "agentmail-inbox": 12,
     "simon-willison": 12,
+    "tavily-search": 14,
 }
 
 

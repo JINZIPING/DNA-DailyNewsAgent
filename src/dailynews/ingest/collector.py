@@ -3,6 +3,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from dataclasses import dataclass, replace
 import json
+import os
 from pathlib import Path
 import sys
 import time
@@ -19,6 +20,12 @@ from dailynews.ingest.rsshub import (
     rsshub_route_url,
     temporary_rsshub,
 )
+from dailynews.ingest.tavily import (
+    MAX_SEARCHES_PER_RUN,
+    TAVILY_API_KEY_ENV,
+    TavilyQuery,
+    fetch_tavily_records,
+)
 from dailynews.normalize.items import normalize_records
 
 
@@ -33,12 +40,13 @@ class SourceConfig:
     max_selected: int = DEFAULT_MAX_SELECTED
     timeout: int = 30
     exclude_subject_prefixes: tuple[str, ...] = ()
+    queries: tuple[TavilyQuery, ...] = ()
 
 
 def load_sources(path: str) -> list[SourceConfig]:
     payload = json.loads(Path(path).read_text(encoding="utf-8"))
     raw_sources = payload.get("sources", []) if isinstance(payload, dict) else []
-    return [
+    sources = [
         SourceConfig(
             id=str(item.get("id", "")).strip(),
             type=str(item.get("type", "")).strip(),
@@ -53,10 +61,23 @@ def load_sources(path: str) -> list[SourceConfig]:
                 for prefix in item.get("exclude_subject_prefixes", [])
                 if str(prefix).strip()
             ),
+            queries=tuple(
+                TavilyQuery(
+                    query=str(query["query"]).strip(),
+                    max_items=int(query["max_items"]),
+                    topic=str(query.get("topic", "general")),
+                    include_domains=tuple(str(domain) for domain in query.get("include_domains", [])),
+                )
+                for query in item.get("queries", [])
+            ),
         )
         for item in raw_sources
         if isinstance(item, dict) and str(item.get("id", "")).strip()
     ]
+    searches = sum(len(source.queries) for source in sources if source.enabled)
+    if searches > MAX_SEARCHES_PER_RUN:
+        raise ValueError(f"{searches} Tavily queries configured; the limit is {MAX_SEARCHES_PER_RUN} per run.")
+    return sources
 
 
 def source_caps(sources: list[SourceConfig]) -> dict[str, SourceCaps]:
@@ -78,6 +99,11 @@ def collect_sources(
     When stats is given, it is filled with one SourceStat per enabled source.
     """
     enabled = [source for source in sources if source.enabled]
+    if not os.getenv(TAVILY_API_KEY_ENV):
+        for source in enabled:
+            if source.type == "tavily":
+                print(f"Source '{source.id}' skipped: {TAVILY_API_KEY_ENV} is not set.")
+        enabled = [source for source in enabled if source.type != "tavily"]
     stats = stats if stats is not None else {}
     for source in enabled:
         stats[source.id] = SourceStat(id=source.id, name=source.name)
@@ -112,21 +138,23 @@ def collect_sources(
 
 
 def _collect_source(source: SourceConfig) -> list[NormalizedItem]:
-    if source.type == "rss":
-        records = [
-            item.to_dict()
-            for item in fetch_rss_items(source.url, limit=source.max_items, timeout=source.timeout)
-        ]
-        return _with_configured_name(
-            normalize_records(records, source_id=source.id, source_type=source.type), source
-        )
-
     if source.type == "agentmail":
         response = fetch_messages(limit=source.max_items)
         response = filter_agentmail_response(response, source.exclude_subject_prefixes)
         return normalize_records(response, source_id=source.id, source_type=source.type)
 
-    raise RuntimeError(f"Unsupported source type '{source.type}'.")
+    if source.type == "rss":
+        records = [
+            item.to_dict()
+            for item in fetch_rss_items(source.url, limit=source.max_items, timeout=source.timeout)
+        ]
+    elif source.type == "tavily":
+        records = fetch_tavily_records(source.queries, timeout=source.timeout)
+    else:
+        raise RuntimeError(f"Unsupported source type '{source.type}'.")
+    return _with_configured_name(
+        normalize_records(records, source_id=source.id, source_type=source.type), source
+    )
 
 
 def _collect_rsshub_source(source: SourceConfig, base_url: str) -> list[NormalizedItem]:
