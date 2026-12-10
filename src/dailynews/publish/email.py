@@ -20,6 +20,19 @@ class EmailMessage:
     from_email: str = DEFAULT_FROM_EMAIL
 
 
+def parse_recipients(*values: str | None) -> list[str]:
+    """Split comma-separated recipient strings, dropping blanks and duplicates."""
+    recipients: list[str] = []
+    seen: set[str] = set()
+    for value in values:
+        for part in (value or "").split(","):
+            address = part.strip()
+            if address and address.lower() not in seen:
+                seen.add(address.lower())
+                recipients.append(address)
+    return recipients
+
+
 def send_email(
     message: EmailMessage,
     *,
@@ -30,9 +43,10 @@ def send_email(
     if not resolved_api_key:
         raise RuntimeError(f"Environment variable '{api_key_env}' is required.")
 
+    recipients = parse_recipients(message.to, os.getenv("DAILYNEWS_EXTRA_RECIPIENTS"))
     payload = {
         "from": f"{message.from_name} <{message.from_email}>",
-        "to": [message.to],
+        "to": recipients,
         "subject": message.subject,
         "html": message.html,
     }
@@ -55,4 +69,6 @@ def send_email(
         error_body = exc.read().decode("utf-8")
         raise RuntimeError(f"Resend email request failed: {error_body}") from exc
 
-    return json.loads(response_body)
+    result = json.loads(response_body)
+    print(f"Sent daily brief to {len(recipients)} recipient(s)")
+    return result

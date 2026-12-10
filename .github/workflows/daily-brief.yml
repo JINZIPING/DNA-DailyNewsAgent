@@ -116,6 +116,7 @@ jobs:
         env:
           RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
           DAILYNEWS_RECIPIENT: ${{ secrets.DAILYNEWS_RECIPIENT }}
+          DAILYNEWS_EXTRA_RECIPIENTS: ${{ secrets.DAILYNEWS_EXTRA_RECIPIENTS }}
         run: |
           if [[ -z "$RESEND_API_KEY" || -z "$DAILYNEWS_RECIPIENT" ]]; then
             echo "::error::Missing RESEND_API_KEY or DAILYNEWS_RECIPIENT"
