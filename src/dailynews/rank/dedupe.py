@@ -36,7 +36,8 @@ def normalize_url(url: str) -> str:
         if key.lower() not in TRACKING_PARAMS and not key.lower().startswith("utm_")
     ]
     path = parsed.path.rstrip("/") or "/"
-    return urlunsplit((parsed.scheme.lower(), parsed.netloc.lower(), path, urlencode(query), ""))
+    # Keep the fragment: changelog feeds (e.g. Codex) give every entry the same page URL with its own anchor.
+    return urlunsplit((parsed.scheme.lower(), parsed.netloc.lower(), path, urlencode(query), parsed.fragment))
 
 
 def normalize_title(title: str) -> str:

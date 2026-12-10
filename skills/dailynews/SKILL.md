@@ -42,18 +42,22 @@ dailynews prepare \
   --sources config/sources.json \
   --hot-words config/ranking.json \
   --since-hours 24 \
-  --fallback-hours 72 \
-  --min-items 3 \
+  --fallback-hours 120 \
+  --min-items 7 \
   --min-sources 2 \
   --max-per-source 3 \
-  --limit 7 \
-  --out output/ranked.json
-dailynews summarize --in output/ranked.json --out output/brief.json --max-items 7
-dailynews render-email --in output/brief.json --out output/brief.html
+  --limit 9 \
+  --out output/ranked.json \
+  --stats-out output/source-stats.json \
+  --state state/source-health.json
+dailynews summarize --in output/ranked.json --out output/brief.json --max-items 9
+dailynews render-email --in output/brief.json --out output/brief.html --stats output/source-stats.json
 dailynews send-email --brief output/brief.json --html output/brief.html --to "$DAILYNEWS_RECIPIENT"
 ```
 
-The selection policy is intentional: prefer the last 24 hours; if that cannot produce at least 3 stories across at least 2 sources, fallback to 72 hours; cap each source at 3 stories; send 3-7 stories when possible.
+The selection policy is intentional: prefer the last 24 hours; if that cannot produce at least 7 stories across at least 2 sources, widen the window one day at a time up to 120 hours; cap each source at its `max_selected` (default 2) and at most 3 stories; send up to 9 stories.
+
+To test a send without reaching the real recipients, pass `--test-recipient <address>`; it replaces every configured recipient and prefixes the subject with `[TEST]`.
 
 ## Source Checks
 
@@ -81,11 +85,10 @@ When changing behavior:
 
 The workflow at `.github/workflows/daily-brief.yml` runs the same prepare, summarize, render, validate, and send path:
 
-- Scheduled daily at `00:00 UTC`, which is `08:00` China Standard Time.
-- Manually via `workflow_dispatch`.
-- On pull requests targeting `main`.
+- Scheduled daily at `00:17 UTC`, which is `08:17` China Standard Time.
+- Manually via `workflow_dispatch`, optionally with a `test_recipient` input for a `[TEST]` send to one address.
 
-For workflow fixes, preserve PR email verification unless the user explicitly changes that requirement.
+It has no push or pull request trigger, so commits and PRs never send email. Unit tests run in the separate `tests.yml` workflow, and `keepalive.yml` commits monthly so the schedule is not disabled for inactivity.
 
 ## Reporting
 
@@ -95,3 +98,4 @@ When reporting results to the user:
 - Mention whether the run used the 24-hour window or the 72-hour fallback if known.
 - If email was sent, report the Resend response id.
 - If a source failed, name the source and keep the summary concise.
+- Mention any source alert (0 items for 3+ consecutive days) from `output/source-stats.json`.

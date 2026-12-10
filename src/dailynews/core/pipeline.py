@@ -1,10 +1,21 @@
 from __future__ import annotations
 
 from datetime import datetime, timedelta, timezone
-from collections import Counter
+from collections import Counter, defaultdict
+from dataclasses import dataclass
 
 from dailynews.core.models import NormalizedItem, RankedItem
+from dailynews.core.sent import exclude_sent
 from dailynews.rank.scoring import HotWord, rank_items
+
+
+DEFAULT_MAX_SELECTED = 2
+
+
+@dataclass(frozen=True, slots=True)
+class SourceCaps:
+    max_items: int | None = None
+    max_selected: int = DEFAULT_MAX_SELECTED
 
 
 def filter_recent(
@@ -33,25 +44,82 @@ def prepare_items(
     limit: int,
     max_per_source: int = 3,
     hot_words: list[HotWord] | None = None,
+    caps: dict[str, SourceCaps] | None = None,
+    sent_urls: set[str] | None = None,
 ) -> list[RankedItem]:
-    preferred = _rank_and_select(
-        filter_recent(items, since_hours=since_hours),
+    return prepare_items_with_window(
+        items,
+        since_hours=since_hours,
+        fallback_hours=fallback_hours,
+        min_items=min_items,
+        min_sources=min_sources,
         limit=limit,
         max_per_source=max_per_source,
-        min_sources=min_sources,
         hot_words=hot_words,
-    )
-    if _meets_minimums(preferred, min_items=min_items, min_sources=min_sources):
-        return preferred
+        caps=caps,
+        sent_urls=sent_urls,
+    )[0]
 
-    fallback = _rank_and_select(
-        filter_recent(items, since_hours=fallback_hours),
-        limit=limit,
-        max_per_source=max_per_source,
-        min_sources=min_sources,
-        hot_words=hot_words,
-    )
-    return fallback
+
+def prepare_items_with_window(
+    items: list[NormalizedItem],
+    *,
+    since_hours: int,
+    fallback_hours: int = 72,
+    min_items: int = 3,
+    min_sources: int = 2,
+    limit: int,
+    max_per_source: int = 3,
+    hot_words: list[HotWord] | None = None,
+    caps: dict[str, SourceCaps] | None = None,
+    sent_urls: set[str] | None = None,
+) -> tuple[list[RankedItem], int]:
+    """Like prepare_items, also returning the window (hours) that produced the selection.
+
+    URLs already sent are dropped first, so they cannot appear in any window.
+    """
+    caps = caps or {}
+    items = apply_max_items(exclude_sent(items, sent_urls or set()), caps)
+    selected: list[RankedItem] = []
+    window = since_hours
+    for window in widening_windows(since_hours, fallback_hours):
+        selected = _rank_and_select(
+            filter_recent(items, since_hours=window),
+            limit=limit,
+            max_per_source=max_per_source,
+            min_sources=min_sources,
+            hot_words=hot_words,
+            caps=caps,
+        )
+        if _meets_minimums(selected, min_items=min_items, min_sources=min_sources):
+            break
+    return selected, window
+
+
+def widening_windows(since_hours: int, fallback_hours: int, step_hours: int = 24) -> list[int]:
+    """since_hours, then one more day at a time up to fallback_hours (slow days, weekends)."""
+    windows = [since_hours]
+    while windows[-1] < fallback_hours:
+        windows.append(min(windows[-1] + step_hours, fallback_hours))
+    return windows
+
+
+def apply_max_items(items: list[NormalizedItem], caps: dict[str, SourceCaps]) -> list[NormalizedItem]:
+    """Keep at most max_items of the newest items per source before ranking."""
+    by_source: dict[str, list[NormalizedItem]] = defaultdict(list)
+    for item in items:
+        by_source[item.source_id].append(item)
+    kept: list[NormalizedItem] = []
+    for source_id, source_items in by_source.items():
+        max_items = caps.get(source_id, SourceCaps()).max_items
+        if max_items is not None:
+            source_items = sorted(source_items, key=_item_time, reverse=True)[:max_items]
+        kept.extend(source_items)
+    return kept
+
+
+def _item_time(item: NormalizedItem) -> datetime:
+    return _parse_datetime(item.published_at or item.fetched_at) or datetime.min.replace(tzinfo=timezone.utc)
 
 
 def _rank_and_select(
@@ -61,8 +129,13 @@ def _rank_and_select(
     max_per_source: int,
     min_sources: int,
     hot_words: list[HotWord] | None,
+    caps: dict[str, SourceCaps],
 ) -> list[RankedItem]:
     ranked = rank_items(items, limit=max(len(items), limit), hot_words=hot_words)
+
+    def source_limit(source_id: str) -> int:
+        return min(max_per_source, caps.get(source_id, SourceCaps()).max_selected)
+
     selected: list[RankedItem] = []
     selected_ids: set[str] = set()
     source_counts: Counter[str] = Counter()
@@ -71,7 +144,7 @@ def _rank_and_select(
     seen_sources: set[str] = set()
     for ranked_item in ranked:
         source_id = ranked_item.item.source_id
-        if source_id not in seen_sources:
+        if source_id not in seen_sources and source_limit(source_id) > 0:
             seen_sources.add(source_id)
             source_leaders.append(ranked_item)
         if len(source_leaders) >= min_sources:
@@ -84,7 +157,7 @@ def _rank_and_select(
         if len(selected) >= limit:
             break
         source_id = ranked_item.item.source_id
-        if ranked_item.item.id in selected_ids or source_counts[source_id] >= max_per_source:
+        if ranked_item.item.id in selected_ids or source_counts[source_id] >= source_limit(source_id):
             continue
         _add_selected(ranked_item, selected, selected_ids, source_counts)
 

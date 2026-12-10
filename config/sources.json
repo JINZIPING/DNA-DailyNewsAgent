@@ -5,7 +5,8 @@
       "type": "agentmail",
       "name": "AgentMail Inbox",
       "enabled": true,
-      "limit": 50,
+      "max_items": 50,
+      "max_selected": 2,
       "exclude_subject_prefixes": [
         "confirm ",
         "verify ",
@@ -20,7 +21,8 @@
       "name": "新智元 / AI Era",
       "url": "https://link.baai.ac.cn/@AI_era.rss",
       "enabled": true,
-      "limit": 50
+      "max_items": 50,
+      "max_selected": 2
     },
     {
       "id": "anthropic-research-rsshub",
@@ -28,7 +30,8 @@
       "name": "Anthropic Research",
       "url": "rsshub://anthropic/research",
       "enabled": true,
-      "limit": 50,
+      "max_items": 50,
+      "max_selected": 2,
       "timeout": 120
     },
     {
@@ -37,7 +40,8 @@
       "name": "GitHub Trending Daily",
       "url": "rsshub://github/trending/daily/any",
       "enabled": true,
-      "limit": 25,
+      "max_items": 25,
+      "max_selected": 2,
       "timeout": 90
     },
     {
@@ -46,7 +50,8 @@
       "name": "OpenAI News",
       "url": "https://openai.com/news/rss.xml",
       "enabled": true,
-      "limit": 50
+      "max_items": 20,
+      "max_selected": 1
     },
     {
       "id": "latent-space",
@@ -54,7 +59,8 @@
       "name": "Latent Space",
       "url": "https://www.latent.space/feed",
       "enabled": true,
-      "limit": 50
+      "max_items": 50,
+      "max_selected": 2
     },
     {
       "id": "hugging-face-blog",
@@ -62,15 +68,8 @@
       "name": "Hugging Face Blog",
       "url": "https://huggingface.co/blog/feed.xml",
       "enabled": true,
-      "limit": 50
-    },
-    {
-      "id": "sebastian-raschka",
-      "type": "rss",
-      "name": "Sebastian Raschka",
-      "url": "https://magazine.sebastianraschka.com/feed",
-      "enabled": true,
-      "limit": 50
+      "max_items": 50,
+      "max_selected": 2
     },
     {
       "id": "last-week-in-ai",
@@ -78,7 +77,117 @@
       "name": "Last Week in AI",
       "url": "https://lastweekin.ai/feed",
       "enabled": true,
-      "limit": 50
+      "max_items": 50,
+      "max_selected": 2
+    },
+    {
+      "id": "ai-weekly",
+      "type": "rss",
+      "name": "AI Weekly",
+      "url": "https://aiweekly.co/feed",
+      "enabled": true,
+      "max_items": 10,
+      "max_selected": 2
+    },
+    {
+      "id": "google-deepmind",
+      "type": "rss",
+      "name": "Google DeepMind",
+      "url": "https://deepmind.google/blog/rss.xml",
+      "enabled": true,
+      "max_items": 20,
+      "max_selected": 2
+    },
+    {
+      "id": "google-ai-blog",
+      "type": "rss",
+      "name": "Google AI Blog",
+      "url": "https://blog.google/technology/ai/rss/",
+      "enabled": true,
+      "max_items": 20,
+      "max_selected": 2
+    },
+    {
+      "id": "anthropic-news-mirror",
+      "type": "rss",
+      "name": "Anthropic News",
+      "url": "https://raw.githubusercontent.com/Olshansk/rss-feeds/main/feeds/feed_anthropic_news.xml",
+      "enabled": true,
+      "max_items": 15,
+      "max_selected": 2
+    },
+    {
+      "id": "anthropic-engineering-mirror",
+      "type": "rss",
+      "name": "Anthropic Engineering",
+      "url": "https://raw.githubusercontent.com/Olshansk/rss-feeds/main/feeds/feed_anthropic_engineering.xml",
+      "enabled": true,
+      "max_items": 10,
+      "max_selected": 1
+    },
+    {
+      "id": "anthropic-research-mirror",
+      "type": "rss",
+      "name": "Anthropic Research (mirror)",
+      "url": "https://raw.githubusercontent.com/Olshansk/rss-feeds/main/feeds/feed_anthropic_research.xml",
+      "enabled": false,
+      "max_items": 10,
+      "max_selected": 2
+    },
+    {
+      "id": "langchain-blog",
+      "type": "rss",
+      "name": "LangChain Blog",
+      "url": "https://www.langchain.com/blog/rss.xml",
+      "enabled": true,
+      "max_items": 5,
+      "max_selected": 1
+    },
+    {
+      "id": "codex-changelog",
+      "type": "rss",
+      "name": "Codex Changelog",
+      "url": "https://developers.openai.com/codex/changelog/rss.xml",
+      "enabled": true,
+      "max_items": 15,
+      "max_selected": 1,
+      "timeout": 60
+    },
+    {
+      "id": "mcp-blog",
+      "type": "rss",
+      "name": "Model Context Protocol Blog",
+      "url": "https://blog.modelcontextprotocol.io/index.xml",
+      "enabled": true,
+      "max_items": 10,
+      "max_selected": 2
+    },
+    {
+      "id": "cursor-changelog",
+      "type": "rss",
+      "name": "Cursor Changelog",
+      "url": "https://cursor.com/changelog/rss.xml",
+      "enabled": true,
+      "max_items": 10,
+      "max_selected": 2
+    },
+    {
+      "id": "simon-willison",
+      "type": "rss",
+      "name": "Simon Willison",
+      "url": "https://simonwillison.net/atom/everything/",
+      "enabled": true,
+      "max_items": 10,
+      "max_selected": 1
+    },
+    {
+      "id": "claude-code-releases",
+      "type": "rss",
+      "name": "Claude Code Releases",
+      "url": "https://github.com/anthropics/claude-code/releases.atom",
+      "enabled": false,
+      "max_items": 5,
+      "max_selected": 1
     },
     {
       "id": "hacker-news-topstories",
@@ -86,7 +195,8 @@
       "name": "Hacker News Top Stories",
       "url": "https://hacker-news.firebaseio.com/v0",
       "enabled": false,
-      "limit": 50
+      "max_items": 50,
+      "max_selected": 2
     }
   ]
 }

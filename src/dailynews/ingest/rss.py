@@ -8,6 +8,8 @@ from typing import Any
 from urllib import error, request
 import xml.etree.ElementTree as ET
 
+from dailynews.core.retry import http_error_body, with_retries
+
 
 AI_ERA_RSS_URL = "https://link.baai.ac.cn/@AI_era.rss"
 
@@ -32,8 +34,17 @@ class RssItem:
         }
 
 
+ATOM_NS = "{http://www.w3.org/2005/Atom}"
+
+
 def fetch_rss_items(url: str, *, limit: int = 25, timeout: int = 20) -> list[RssItem]:
-    root = ET.fromstring(_fetch_text(url, timeout=timeout))
+    return parse_feed(_fetch_text(url, timeout=timeout), url=url, limit=limit)
+
+
+def parse_feed(text: str, *, url: str = "", limit: int = 25) -> list[RssItem]:
+    root = ET.fromstring(text)
+    if root.tag == f"{ATOM_NS}feed":
+        return _parse_atom(root, url=url, limit=limit)
     channel = root.find("channel")
     if channel is None:
         return []
@@ -61,14 +72,53 @@ def fetch_rss_items(url: str, *, limit: int = 25, timeout: int = 20) -> list[Rss
     return items
 
 
+def _parse_atom(feed: ET.Element, *, url: str, limit: int) -> list[RssItem]:
+    source = _clean_html(_text(feed, f"{ATOM_NS}title")) or url
+    items: list[RssItem] = []
+    for entry in feed.findall(f"{ATOM_NS}entry"):
+        entry_url = _atom_link(entry)
+        if not entry_url:
+            continue
+        summary = _clean_html(_text(entry, f"{ATOM_NS}summary") or _text(entry, f"{ATOM_NS}content"))
+        title = _clean_html(_text(entry, f"{ATOM_NS}title")) or _derive_title(summary) or entry_url
+        items.append(
+            RssItem(
+                title=title,
+                url=entry_url,
+                published_at=_text(entry, f"{ATOM_NS}published") or _text(entry, f"{ATOM_NS}updated"),
+                summary=summary,
+                categories=[
+                    category.get("term", "").strip()
+                    for category in entry.findall(f"{ATOM_NS}category")
+                    if category.get("term", "").strip()
+                ],
+                source=source,
+            )
+        )
+        if len(items) >= limit:
+            break
+    return items
+
+
+def _atom_link(entry: ET.Element) -> str:
+    links = entry.findall(f"{ATOM_NS}link")
+    for link in links:
+        if link.get("rel", "alternate") == "alternate" and link.get("href"):
+            return link.get("href", "").strip()
+    return next((link.get("href", "").strip() for link in links if link.get("href")), "")
+
+
 def _fetch_text(url: str, *, timeout: int = 20) -> str:
     rss_request = request.Request(url, headers={"User-Agent": "DNA-DailyNewsAgent/2"})
-    try:
+
+    def fetch() -> str:
         with request.urlopen(rss_request, timeout=timeout) as response:
             return response.read().decode("utf-8")
+
+    try:
+        return with_retries(fetch, label=f"RSS {url}")
     except error.HTTPError as exc:
-        error_body = exc.read().decode("utf-8")
-        raise RuntimeError(f"RSS request failed: {error_body}") from exc
+        raise RuntimeError(f"RSS request failed: {http_error_body(exc)}") from exc
     except TimeoutError as exc:
         raise RuntimeError(f"RSS request timed out after {timeout}s: {url}") from exc
 

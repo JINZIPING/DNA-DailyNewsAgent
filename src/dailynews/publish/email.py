@@ -3,7 +3,10 @@ from __future__ import annotations
 from dataclasses import dataclass
 import json
 import os
+import uuid
 from urllib import error, request
+
+from dailynews.core.retry import http_error_body, with_retries
 
 
 DEFAULT_FROM_NAME = "DNA Daily Brief"
@@ -33,6 +36,29 @@ def parse_recipients(*values: str | None) -> list[str]:
     return recipients
 
 
+def resolve_delivery(
+    *,
+    to: str | None,
+    extra: str | None,
+    test_recipient: str | None,
+    subject: str,
+) -> tuple[list[str], str]:
+    """Return (recipients, subject) for a send.
+
+    A test recipient replaces every configured recipient, including the extra list,
+    and marks the subject with [TEST].
+    """
+    if (test_recipient or "").strip():
+        recipients = parse_recipients(test_recipient)
+        if len(recipients) != 1 or "@" not in recipients[0]:
+            raise RuntimeError("test_recipient must be exactly one email address.")
+        return recipients, f"[TEST] {subject}"
+    recipients = parse_recipients(to, extra)
+    if not recipients:
+        raise RuntimeError("No email recipients configured.")
+    return recipients, subject
+
+
 def send_email(
     message: EmailMessage,
     *,
@@ -43,7 +69,7 @@ def send_email(
     if not resolved_api_key:
         raise RuntimeError(f"Environment variable '{api_key_env}' is required.")
 
-    recipients = parse_recipients(message.to, os.getenv("DAILYNEWS_EXTRA_RECIPIENTS"))
+    recipients = parse_recipients(message.to)
     payload = {
         "from": f"{message.from_name} <{message.from_email}>",
         "to": recipients,
@@ -58,16 +84,21 @@ def send_email(
             "Authorization": f"Bearer {resolved_api_key}",
             "Content-Type": "application/json",
             "User-Agent": "DNA-DailyNewsAgent/2",
+            # Lets Resend drop a duplicate if a retry follows a request that was actually delivered.
+            "Idempotency-Key": str(uuid.uuid4()),
         },
         method="POST",
     )
 
-    try:
+
+    def post() -> str:
         with request.urlopen(resend_request, timeout=20) as response:
-            response_body = response.read().decode("utf-8")
+            return response.read().decode("utf-8")
+
+    try:
+        response_body = with_retries(post, label="Resend")
     except error.HTTPError as exc:
-        error_body = exc.read().decode("utf-8")
-        raise RuntimeError(f"Resend email request failed: {error_body}") from exc
+        raise RuntimeError(f"Resend email request failed: {http_error_body(exc)}") from exc
 
     result = json.loads(response_body)
     print(f"Sent daily brief to {len(recipients)} recipient(s)")

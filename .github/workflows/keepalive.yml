@@ -1,0 +1,43 @@
+name: Keepalive
+
+# GitHub disables scheduled workflows after 60 days without repository activity.
+# A monthly commit keeps the Daily Brief schedule alive. Daily Brief has no push
+# trigger, and pushes made with GITHUB_TOKEN do not start other workflows, so this
+# never sends email.
+on:
+  schedule:
+    - cron: "43 2 1 * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: keepalive
+  cancel-in-progress: false
+
+jobs:
+  keepalive:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 50
+
+      - name: Commit keepalive timestamp
+        # Only on main: a manual dispatch on another ref must not push there or here.
+        if: github.ref == 'refs/heads/main'
+        run: |
+          # Any commit in the last 30 days already counts as activity: skip the empty monthly commit.
+          if [[ -n "$(git log --since='30 days ago' --format=%H -1)" ]]; then
+            echo "Recent commit found, nothing to do."
+            exit 0
+          fi
+          date -u +"%Y-%m-%dT%H:%M:%SZ" > .github/keepalive
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add .github/keepalive
+          git commit -m "chore: keepalive"
+          git push
