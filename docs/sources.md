@@ -7,10 +7,10 @@ This table mirrors [`config/sources.json`](../config/sources.json), which is the
 | ID | Type | Name | URL | Enabled | Max items | Max selected | Topics | Notes |
 | --- | --- | --- | --- | --- | ---: | ---: | --- | --- |
 | agentmail-inbox | email | AgentMail Inbox | env:AGENTMAIL_INBOX_ID | yes | 50 | 2 | newsletters | Inbound newsletter collector; uses `AGENTMAIL_API_KEY` |
-| ai-era-baai | rss | 新智元 / AI Era | https://link.baai.ac.cn/@AI_era.rss | yes | 50 | 1 | ai, cn-ai | Mastodon RSS feed; posts link to BAAI Hub articles. Chinese hot words in `config/ranking.json` |
+| ai-era-baai | rss | 新智元 / AI Era | https://link.baai.ac.cn/@AI_era.rss | yes | 50 | 2 | ai, cn-ai | Mastodon RSS feed; posts link to BAAI Hub articles. Chinese hot words in `config/ranking.json` |
 | anthropic-research-rsshub | rsshub | Anthropic Research | rsshub://anthropic/research | yes | 50 | 2 | ai, anthropic, research | Requires one-time/local RSSHub |
 | github-trending-daily | rsshub | GitHub Trending Daily | rsshub://github/trending/daily/any | yes | 25 | 2 | development, trending | Requires one-time/local RSSHub and `RSSHUB_GITHUB_ACCESS_TOKEN` |
-| openai-news | rss | OpenAI News | https://openai.com/news/rss.xml | yes | 20 | 2 | ai, openai, research | Official OpenAI RSS feed; capped at 2 selected items |
+| openai-news | rss | OpenAI News | https://openai.com/news/rss.xml | yes | 20 | 1 | ai, openai, research | Official OpenAI RSS feed; capped at 1 selected item |
 | latent-space | rss | Latent Space | https://www.latent.space/feed | yes | 50 | 2 | ai, agents, newsletter | AI engineering/newsletter feed |
 | hugging-face-blog | rss | Hugging Face Blog | https://huggingface.co/blog/feed.xml | yes | 50 | 2 | ai, ml, research | Official Hugging Face blog |
 | last-week-in-ai | rss | Last Week in AI | https://lastweekin.ai/feed | yes | 50 | 2 | ai, newsletter | AI news podcast/newsletter; roughly biweekly |

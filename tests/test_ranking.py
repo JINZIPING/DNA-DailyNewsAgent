@@ -44,7 +44,7 @@ class SourceConfigTest(unittest.TestCase):
             self.assertTrue(sources[source_id].enabled, source_id)
         self.assertFalse(sources["claude-code-releases"].enabled)
         self.assertLessEqual(sources["langchain-blog"].max_items, 5)
-        self.assertEqual(sources["openai-news"].max_selected, 2)
+        self.assertEqual(sources["openai-news"].max_selected, 1)
 
     def test_source_weights_only_name_configured_sources(self) -> None:
         configured = {s.id for s in load_sources(str(ROOT / "config" / "sources.json"))}

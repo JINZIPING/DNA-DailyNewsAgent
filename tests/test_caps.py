@@ -85,11 +85,12 @@ class SourceConfigTest(unittest.TestCase):
         self.assertEqual(caps["openai-news"], SourceCaps(max_items=20, max_selected=2))
         self.assertEqual(caps["legacy"], SourceCaps(max_items=7, max_selected=2))
 
-    def test_repo_config_caps_openai_at_two(self) -> None:
+    def test_repo_config_caps_openai_at_one_and_ai_era_at_two(self) -> None:
         root = Path(__file__).resolve().parents[1]
         sources = {s.id: s for s in load_sources(str(root / "config" / "sources.json"))}
 
-        self.assertEqual(sources["openai-news"].max_selected, 2)
+        self.assertEqual(sources["openai-news"].max_selected, 1)
+        self.assertEqual(sources["ai-era-baai"].max_selected, 2)
 
 
 if __name__ == "__main__":

@@ -22,7 +22,7 @@
       "url": "https://link.baai.ac.cn/@AI_era.rss",
       "enabled": true,
       "max_items": 50,
-      "max_selected": 1
+      "max_selected": 2
     },
     {
       "id": "anthropic-research-rsshub",
@@ -51,7 +51,7 @@
       "url": "https://openai.com/news/rss.xml",
       "enabled": true,
       "max_items": 20,
-      "max_selected": 2
+      "max_selected": 1
     },
     {
       "id": "latent-space",
