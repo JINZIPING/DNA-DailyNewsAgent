@@ -2,10 +2,12 @@ import io
 import json
 import tempfile
 import unittest
+from dataclasses import replace
 from pathlib import Path
 from unittest import mock
 
 from dailynews.core.stats import SourceStat
+from dailynews.rank.dedupe import dedupe_items
 from dailynews.ingest import tavily
 from dailynews.ingest.collector import SourceConfig, collect_sources, load_sources
 from dailynews.ingest.tavily import TavilyQuery
@@ -46,7 +48,7 @@ class TavilySourceTest(unittest.TestCase):
         urlopen.assert_not_called()
         self.assertEqual(self.stdout.getvalue().count("skipped"), 1)
 
-    def test_results_become_items_with_normalised_urls(self) -> None:
+    def test_results_become_items_labelled_by_host_and_dedupe_with_rss(self) -> None:
         results = [
             {
                 "title": "Sandboxes for agents",
@@ -64,9 +66,10 @@ class TavilySourceTest(unittest.TestCase):
                 [tavily_source(TavilyQuery("agent sandbox microVM", 5, topic="news"))], stats=stats
             )
 
-        self.assertEqual([item.url for item in items], ["https://example.com/post", "https://example.com/other"])
         self.assertEqual(items[0].published_at, "2026-12-09T18:00:00+00:00")
-        self.assertEqual(items[0].source_name, "Tavily Search")
+        self.assertEqual([item.source_name for item in items], ["example.com", "example.com"])
+        rss_copy = replace(items[0], source_id="rss", source_type="rss", url="https://example.com/post/")
+        self.assertEqual(len(dedupe_items([*items, rss_copy])), 2)
         self.assertEqual(stats["tavily-search"].fetched, 2)
         body = json.loads(urlopen.call_args.args[0].data)
         self.assertEqual(
@@ -86,7 +89,7 @@ class TavilySourceTest(unittest.TestCase):
             )
 
         self.assertEqual([item.title for item in items], ["Harness"])
-        self.assertEqual(stats["tavily-search"].error, "")
+        self.assertEqual(stats["tavily-search"].error, "1/2 searches failed: Tavily request failed: HTTP 432 plan limit")
 
     def test_all_queries_failing_is_recorded_as_a_source_error(self) -> None:
         with mock.patch.dict("os.environ", {"TAVILY_API_KEY": "k"}), mock.patch.object(

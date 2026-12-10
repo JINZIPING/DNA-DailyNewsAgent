@@ -2,14 +2,12 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 import json
-import os
 import sys
 from typing import Any
 from urllib import error, request
 
 from dailynews.core.retry import http_error_body, truncate, with_retries
 from dailynews.ingest.rss import normalize_date
-from dailynews.rank.dedupe import normalize_url
 
 
 TAVILY_SEARCH_URL = "https://api.tavily.com/search"
@@ -26,12 +24,10 @@ class TavilyQuery:
     include_domains: tuple[str, ...] = ()
 
 
-def fetch_tavily_records(queries: tuple[TavilyQuery, ...], *, timeout: int = 30) -> list[dict[str, Any]]:
-    """Run each query; one failing query is logged and skipped, all failing raises."""
-    api_key = os.getenv(TAVILY_API_KEY_ENV)
-    if not api_key:
-        raise RuntimeError(f"Environment variable '{TAVILY_API_KEY_ENV}' is required.")
-
+def fetch_tavily_records(
+    queries: tuple[TavilyQuery, ...], *, api_key: str, timeout: int = 30
+) -> tuple[list[dict[str, Any]], str]:
+    """Run each query; a failing query is skipped unless all fail. Also returns a note on failed queries."""
     records: list[dict[str, Any]] = []
     failures: list[str] = []
     credits = 0
@@ -43,12 +39,21 @@ def fetch_tavily_records(queries: tuple[TavilyQuery, ...], *, timeout: int = 30)
             print(f"Tavily query '{query.query}' failed: {message}", file=sys.stderr)
             failures.append(message)
             continue
-        credits += int((response.get("usage") or {}).get("credits", 1))
+        credits += _credits(response)
         records.extend(_records(response))
     print(f"Tavily: {len(queries) - len(failures)}/{len(queries)} searches ok, {credits} credits used")
     if failures and len(failures) == len(queries):
         raise RuntimeError(f"All Tavily searches failed; last error: {failures[-1]}")
-    return records
+    warning = f"{len(failures)}/{len(queries)} searches failed: {failures[-1]}" if failures else ""
+    return records, warning
+
+
+def _credits(response: dict[str, Any]) -> int:
+    usage = response.get("usage")
+    try:
+        return int(usage.get("credits", 1)) if isinstance(usage, dict) else 1
+    except (TypeError, ValueError):
+        return 1
 
 
 def _search(query: TavilyQuery, *, api_key: str, timeout: int) -> dict[str, Any]:
@@ -90,7 +95,7 @@ def _records(response: dict[str, Any]) -> list[dict[str, Any]]:
     return [
         {
             "title": result.get("title", ""),
-            "url": normalize_url(result.get("url", "")),
+            "url": result.get("url", ""),
             "summary": result.get("content", ""),
             "published_at": normalize_date(result.get("published_date") or ""),
         }

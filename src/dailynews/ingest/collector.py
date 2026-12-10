@@ -5,6 +5,7 @@ from dataclasses import dataclass, replace
 import json
 import os
 from pathlib import Path
+from urllib.parse import urlsplit
 import sys
 import time
 
@@ -66,7 +67,10 @@ def load_sources(path: str) -> list[SourceConfig]:
                     query=str(query["query"]).strip(),
                     max_items=int(query["max_items"]),
                     topic=str(query.get("topic", "general")),
-                    include_domains=tuple(str(domain) for domain in query.get("include_domains", [])),
+                    include_domains=tuple(
+                        str(domain)
+                        for domain in query.get("include_domains", item.get("include_domains", []))
+                    ),
                 )
                 for query in item.get("queries", [])
             ),
@@ -99,7 +103,8 @@ def collect_sources(
     When stats is given, it is filled with one SourceStat per enabled source.
     """
     enabled = [source for source in sources if source.enabled]
-    if not os.getenv(TAVILY_API_KEY_ENV):
+    tavily_api_key = os.getenv(TAVILY_API_KEY_ENV, "")
+    if not tavily_api_key:
         for source in enabled:
             if source.type == "tavily":
                 print(f"Source '{source.id}' skipped: {TAVILY_API_KEY_ENV} is not set.")
@@ -122,7 +127,7 @@ def collect_sources(
     for source in enabled:
         if source.type == "rsshub":
             continue
-        run(source, lambda source=source: _collect_source(source))
+        run(source, lambda source=source: _collect_source(source, stats, tavily_api_key))
 
     rsshub_sources = [source for source in enabled if source.type == "rsshub"]
     if rsshub_sources:
@@ -137,7 +142,9 @@ def collect_sources(
     return items
 
 
-def _collect_source(source: SourceConfig) -> list[NormalizedItem]:
+def _collect_source(
+    source: SourceConfig, stats: dict[str, SourceStat], tavily_api_key: str
+) -> list[NormalizedItem]:
     if source.type == "agentmail":
         response = fetch_messages(limit=source.max_items)
         response = filter_agentmail_response(response, source.exclude_subject_prefixes)
@@ -149,12 +156,15 @@ def _collect_source(source: SourceConfig) -> list[NormalizedItem]:
             for item in fetch_rss_items(source.url, limit=source.max_items, timeout=source.timeout)
         ]
     elif source.type == "tavily":
-        records = fetch_tavily_records(source.queries, timeout=source.timeout)
+        records, warning = fetch_tavily_records(source.queries, api_key=tavily_api_key, timeout=source.timeout)
+        stats[source.id].error = warning
+        return [
+            replace(item, source_name=_url_host(item.url) or source.name)
+            for item in normalize_records(records, source_id=source.id, source_type=source.type)
+        ]
     else:
         raise RuntimeError(f"Unsupported source type '{source.type}'.")
-    return _with_configured_name(
-        normalize_records(records, source_id=source.id, source_type=source.type), source
-    )
+    return _normalized_feed(records, source)
 
 
 def _collect_rsshub_source(source: SourceConfig, base_url: str) -> list[NormalizedItem]:
@@ -163,14 +173,17 @@ def _collect_rsshub_source(source: SourceConfig, base_url: str) -> list[Normaliz
         item.to_dict()
         for item in fetch_rss_items(url, limit=source.max_items, timeout=source.timeout)
     ]
-    return _with_configured_name(
-        normalize_records(records, source_id=source.id, source_type=source.type), source
-    )
+    return _normalized_feed(records, source)
 
 
-def _with_configured_name(items: list[NormalizedItem], source: SourceConfig) -> list[NormalizedItem]:
+def _normalized_feed(records: list[dict], source: SourceConfig) -> list[NormalizedItem]:
     """Show the configured source name, not the feed's own channel title (e.g. 'AI')."""
+    items = normalize_records(records, source_id=source.id, source_type=source.type)
     return [replace(item, source_name=source.name) for item in items]
+
+
+def _url_host(url: str) -> str:
+    return (urlsplit(url).hostname or "").removeprefix("www.")
 
 
 def _report_source_error(source: SourceConfig, error: Exception) -> str:
