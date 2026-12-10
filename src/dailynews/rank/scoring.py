@@ -30,14 +30,20 @@ DEFAULT_HOT_WORDS = [
 SOURCE_WEIGHTS = {
     "openai-news": 25,
     "anthropic-research-rsshub": 25,
-    "sebastian-raschka": 20,
+    "anthropic-news-mirror": 24,
+    "google-deepmind": 22,
     "hugging-face-blog": 20,
     "latent-space": 18,
+    "mcp-blog": 18,
+    "google-ai-blog": 16,
     "last-week-in-ai": 16,
+    "ai-weekly": 14,
     "ai-era-baai": 14,
+    "codex-changelog": 14,
+    "cursor-changelog": 14,
+    "langchain-blog": 14,
     "agentmail-inbox": 12,
-    "hacker-news-topstories": 10,
-    "karpathy-twitter-rsshub": 10,
+    "simon-willison": 12,
 }
 
 
@@ -122,5 +128,7 @@ def _contains_keyword(haystack: str, keyword: str) -> bool:
     normalized = keyword.strip().lower()
     if not normalized:
         return False
-    pattern = r"\b" + re.escape(normalized).replace(r"\ ", r"\s+") + r"\b"
+    # Not \b: CJK characters count as word characters, so \b never matches inside Chinese text
+    # (neither "openai" in "OpenAI发布" nor a Chinese term like "大模型").
+    pattern = r"(?<![a-z0-9])" + re.escape(normalized).replace(r"\ ", r"\s+") + r"(?![a-z0-9])"
     return bool(re.search(pattern, haystack))

@@ -10,6 +10,16 @@
     { "term": "eval", "weight": 5 },
     { "term": "openai", "weight": 8 },
     { "term": "anthropic", "weight": 8 },
-    { "term": "claude", "weight": 8 }
+    { "term": "claude", "weight": 8 },
+    { "term": "gemini", "weight": 8 },
+    { "term": "deepmind", "weight": 8 },
+    { "term": "mcp", "weight": 8 },
+    { "term": "codex", "weight": 8 },
+    { "term": "claude code", "weight": 10 },
+    { "term": "langgraph", "weight": 6 },
+    { "term": "cursor", "weight": 6 },
+    { "term": "大模型", "weight": 6 },
+    { "term": "智能体", "weight": 8 },
+    { "term": "开源", "weight": 4 }
   ]
 }
