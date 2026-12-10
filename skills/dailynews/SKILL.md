@@ -46,11 +46,11 @@ dailynews prepare \
   --min-items 7 \
   --min-sources 2 \
   --max-per-source 3 \
-  --limit 9 \
+  --limit 12 \
   --out output/ranked.json \
   --stats-out output/source-stats.json \
   --state state/source-health.json
-dailynews summarize --in output/ranked.json --out output/brief.json --max-items 9
+dailynews summarize --in output/ranked.json --out output/brief.json --max-items 12
 dailynews render-email --in output/brief.json --out output/brief.html --stats output/source-stats.json
 dailynews send-email --brief output/brief.json --html output/brief.html --to "$DAILYNEWS_RECIPIENT"
 ```

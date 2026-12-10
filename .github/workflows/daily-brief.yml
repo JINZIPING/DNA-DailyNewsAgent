@@ -31,7 +31,7 @@ jobs:
       OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
       OPENROUTER_BASE_URL: ${{ secrets.OPENROUTER_BASE_URL }}
       OPENROUTER_MODEL: ${{ secrets.OPENROUTER_MODEL }}
-      BRIEF_LIMIT: 9
+      BRIEF_LIMIT: 12
 
     steps:
       - name: Check out repository
