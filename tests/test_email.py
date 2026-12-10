@@ -6,6 +6,7 @@ import tempfile
 import unittest
 from pathlib import Path
 from unittest import mock
+from urllib import error
 
 from dailynews import cli
 from dailynews.publish import email
@@ -46,6 +47,36 @@ class ResolveDeliveryTest(unittest.TestCase):
     def test_no_recipients_is_an_error(self) -> None:
         with self.assertRaises(RuntimeError):
             resolve_delivery(to="", extra="", test_recipient="", subject="s")
+
+
+class ResendRetryTest(unittest.TestCase):
+    def test_retry_after_503_reuses_the_same_idempotency_key(self) -> None:
+        class Response(io.BytesIO):
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *args):
+                return False
+
+        requests = []
+
+        def fake_urlopen(req, timeout):
+            requests.append(req)
+            if len(requests) == 1:
+                raise error.HTTPError(req.full_url, 503, "unavailable", {}, io.BytesIO(b"busy"))
+            return Response(b'{"id": "email-id"}')
+
+        message = email.EmailMessage(to="me@outlook.com", subject="s", html="<p>x</p>")
+        with mock.patch.object(email.request, "urlopen", side_effect=fake_urlopen), mock.patch(
+            "dailynews.core.retry.time.sleep"
+        ), mock.patch("sys.stderr", new_callable=io.StringIO), mock.patch("sys.stdout", new_callable=io.StringIO):
+            result = email.send_email(message, api_key="k")
+
+        self.assertEqual(result, {"id": "email-id"})
+        self.assertEqual(len(requests), 2)
+        keys = [req.get_header("Idempotency-key") for req in requests]
+        self.assertTrue(keys[0])
+        self.assertEqual(keys[0], keys[1])
 
 
 class SendEmailCommandTest(unittest.TestCase):
