@@ -67,3 +67,14 @@ class DedupeTest(unittest.TestCase):
 
         self.assertEqual(len(dedupe_items(items)), 2)
         self.assertEqual(normalize_url("https://A.com/x/?utm_source=y"), "https://a.com/x")
+
+
+class AnthropicMirrorsTest(unittest.TestCase):
+    def test_engineering_enabled_and_research_mirror_is_disabled_fallback(self) -> None:
+        sources = {s.id: s for s in load_sources(str(ROOT / "config" / "sources.json"))}
+
+        self.assertTrue(sources["anthropic-engineering-mirror"].enabled)
+        self.assertEqual(sources["anthropic-engineering-mirror"].max_selected, 1)
+        self.assertEqual(SOURCE_WEIGHTS["anthropic-engineering-mirror"], 22)
+        self.assertFalse(sources["anthropic-research-mirror"].enabled)
+        self.assertTrue(sources["anthropic-research-rsshub"].enabled)

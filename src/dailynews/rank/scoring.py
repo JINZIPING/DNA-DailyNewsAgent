@@ -31,6 +31,8 @@ SOURCE_WEIGHTS = {
     "openai-news": 25,
     "anthropic-research-rsshub": 25,
     "anthropic-news-mirror": 24,
+    "anthropic-engineering-mirror": 22,
+    "anthropic-research-mirror": 25,
     "google-deepmind": 22,
     "hugging-face-blog": 20,
     "latent-space": 18,

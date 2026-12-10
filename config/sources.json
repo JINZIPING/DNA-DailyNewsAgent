@@ -117,6 +117,24 @@
       "max_selected": 2
     },
     {
+      "id": "anthropic-engineering-mirror",
+      "type": "rss",
+      "name": "Anthropic Engineering",
+      "url": "https://raw.githubusercontent.com/Olshansk/rss-feeds/main/feeds/feed_anthropic_engineering.xml",
+      "enabled": true,
+      "max_items": 10,
+      "max_selected": 1
+    },
+    {
+      "id": "anthropic-research-mirror",
+      "type": "rss",
+      "name": "Anthropic Research (mirror)",
+      "url": "https://raw.githubusercontent.com/Olshansk/rss-feeds/main/feeds/feed_anthropic_research.xml",
+      "enabled": false,
+      "max_items": 10,
+      "max_selected": 2
+    },
+    {
       "id": "langchain-blog",
       "type": "rss",
       "name": "LangChain Blog",
