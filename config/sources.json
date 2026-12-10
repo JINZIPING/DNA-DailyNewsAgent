@@ -160,7 +160,7 @@
       "url": "https://simonwillison.net/atom/everything/",
       "enabled": true,
       "max_items": 10,
-      "max_selected": 2
+      "max_selected": 1
     },
     {
       "id": "claude-code-releases",

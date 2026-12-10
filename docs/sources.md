@@ -22,7 +22,7 @@ This table mirrors [`config/sources.json`](../config/sources.json), which is the
 | codex-changelog | rss | Codex Changelog | https://developers.openai.com/codex/changelog/rss.xml | yes | 15 | 1 | agents, coding, openai | Codex release notes; redirects to learn.chatgpt.com |
 | mcp-blog | rss | Model Context Protocol Blog | https://blog.modelcontextprotocol.io/index.xml | yes | 10 | 2 | agents, mcp | Official Model Context Protocol blog; low volume |
 | cursor-changelog | rss | Cursor Changelog | https://cursor.com/changelog/rss.xml | yes | 10 | 2 | agents, coding | Official Cursor changelog; low volume |
-| simon-willison | rss | Simon Willison | https://simonwillison.net/atom/everything/ | yes | 10 | 2 | ai, agents, coding | Atom feed; high volume commentary on AI tools |
+| simon-willison | rss | Simon Willison | https://simonwillison.net/atom/everything/ | yes | 10 | 1 | ai, agents, coding | Atom feed; high volume commentary on AI tools |
 | claude-code-releases | rss | Claude Code Releases | https://github.com/anthropics/claude-code/releases.atom | no | 5 | 1 | agents, coding, anthropic | Atom feed of GitHub releases; disabled, too noisy for the main ranking |
 | hacker-news-topstories | api | Hacker News Top Stories | https://hacker-news.firebaseio.com/v0 | no | 50 | 2 | tech, ai, programming | v1 source; API adapter not ported yet |
 
