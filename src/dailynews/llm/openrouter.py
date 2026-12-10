@@ -31,7 +31,7 @@ class OpenRouterClient:
             "reasoning": {"enabled": False},
             "response_format": {"type": "json_object"},
             "temperature": 0.2,
-            "max_tokens": 2400,
+            "max_tokens": 3200,
         }
         api_request = request.Request(
             f"{self.base_url}/chat/completions",

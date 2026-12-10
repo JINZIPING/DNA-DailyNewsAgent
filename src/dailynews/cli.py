@@ -90,10 +90,15 @@ def _main() -> None:
     prepare.add_argument("--hot-words", default="config/ranking.json")
     prepare.add_argument("--out", required=True)
     prepare.add_argument("--since-hours", type=int, default=24)
-    prepare.add_argument("--fallback-hours", type=int, default=72)
-    prepare.add_argument("--min-items", type=int, default=3)
+    prepare.add_argument(
+        "--fallback-hours",
+        type=int,
+        default=120,
+        help="Widen the window one day at a time up to this many hours until the minimums are met.",
+    )
+    prepare.add_argument("--min-items", type=int, default=7)
     prepare.add_argument("--min-sources", type=int, default=2)
-    prepare.add_argument("--limit", type=int, default=7)
+    prepare.add_argument("--limit", type=int, default=9)
     prepare.add_argument("--max-per-source", type=int, default=3)
     prepare.add_argument("--rsshub-port", type=int, default=DEFAULT_RSSHUB_PORT)
     prepare.add_argument("--rsshub-image", default=DEFAULT_RSSHUB_IMAGE)
@@ -106,7 +111,7 @@ def _main() -> None:
     summarize = subparsers.add_parser("summarize")
     summarize.add_argument("--in", dest="input_path", required=True)
     summarize.add_argument("--out", dest="output_path", required=True)
-    summarize.add_argument("--max-items", type=int, default=8)
+    summarize.add_argument("--max-items", type=int, default=9)
     render = subparsers.add_parser("render-email")
     render.add_argument("--in", dest="input_path", required=True)
     render.add_argument("--out", dest="output_path", required=True)

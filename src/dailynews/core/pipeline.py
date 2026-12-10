@@ -47,26 +47,27 @@ def prepare_items(
 ) -> list[RankedItem]:
     caps = caps or {}
     items = apply_max_items(items, caps)
-    preferred = _rank_and_select(
-        filter_recent(items, since_hours=since_hours),
-        limit=limit,
-        max_per_source=max_per_source,
-        min_sources=min_sources,
-        hot_words=hot_words,
-        caps=caps,
-    )
-    if _meets_minimums(preferred, min_items=min_items, min_sources=min_sources):
-        return preferred
+    selected: list[RankedItem] = []
+    for window in widening_windows(since_hours, fallback_hours):
+        selected = _rank_and_select(
+            filter_recent(items, since_hours=window),
+            limit=limit,
+            max_per_source=max_per_source,
+            min_sources=min_sources,
+            hot_words=hot_words,
+            caps=caps,
+        )
+        if _meets_minimums(selected, min_items=min_items, min_sources=min_sources):
+            break
+    return selected
 
-    fallback = _rank_and_select(
-        filter_recent(items, since_hours=fallback_hours),
-        limit=limit,
-        max_per_source=max_per_source,
-        min_sources=min_sources,
-        hot_words=hot_words,
-        caps=caps,
-    )
-    return fallback
+
+def widening_windows(since_hours: int, fallback_hours: int, step_hours: int = 24) -> list[int]:
+    """since_hours, then one more day at a time up to fallback_hours (slow days, weekends)."""
+    windows = [since_hours]
+    while windows[-1] < fallback_hours:
+        windows.append(min(windows[-1] + step_hours, fallback_hours))
+    return windows
 
 
 def apply_max_items(items: list[NormalizedItem], caps: dict[str, SourceCaps]) -> list[NormalizedItem]:
