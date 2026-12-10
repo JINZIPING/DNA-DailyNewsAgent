@@ -7,7 +7,7 @@ from pathlib import Path
 from dailynews.core.models import NormalizedItem
 from dailynews.core.pipeline import prepare_items
 from dailynews.ingest.agentmail import fetch_messages, message_summaries
-from dailynews.ingest.collector import collect_sources, load_sources
+from dailynews.ingest.collector import collect_sources, load_sources, source_caps
 from dailynews.ingest.rss import AI_ERA_RSS_URL, fetch_rss_items
 from dailynews.ingest.rsshub import (
     DEFAULT_RSSHUB_IMAGE,
@@ -159,6 +159,7 @@ def _main() -> None:
             limit=args.limit,
             max_per_source=args.max_per_source,
             hot_words=hot_words or None,
+            caps=source_caps(sources),
         )
         _write_json(args.out, [item.to_dict() for item in ranked])
         return

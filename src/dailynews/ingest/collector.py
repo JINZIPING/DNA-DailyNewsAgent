@@ -6,6 +6,7 @@ from pathlib import Path
 import sys
 
 from dailynews.core.models import NormalizedItem
+from dailynews.core.pipeline import DEFAULT_MAX_SELECTED, SourceCaps
 from dailynews.core.retry import truncate
 from dailynews.ingest.agentmail import fetch_messages
 from dailynews.ingest.rss import fetch_rss_items
@@ -25,7 +26,8 @@ class SourceConfig:
     name: str
     url: str = ""
     enabled: bool = True
-    limit: int = 50
+    max_items: int = 50
+    max_selected: int = DEFAULT_MAX_SELECTED
     timeout: int = 30
     exclude_subject_prefixes: tuple[str, ...] = ()
 
@@ -40,7 +42,8 @@ def load_sources(path: str) -> list[SourceConfig]:
             name=str(item.get("name", "")).strip(),
             url=str(item.get("url", "")).strip(),
             enabled=bool(item.get("enabled", True)),
-            limit=int(item.get("limit", 50)),
+            max_items=int(item.get("max_items", item.get("limit", 50))),
+            max_selected=int(item.get("max_selected", DEFAULT_MAX_SELECTED)),
             timeout=int(item.get("timeout", 30)),
             exclude_subject_prefixes=tuple(
                 str(prefix).strip().lower()
@@ -51,6 +54,13 @@ def load_sources(path: str) -> list[SourceConfig]:
         for item in raw_sources
         if isinstance(item, dict) and str(item.get("id", "")).strip()
     ]
+
+
+def source_caps(sources: list[SourceConfig]) -> dict[str, SourceCaps]:
+    return {
+        source.id: SourceCaps(max_items=source.max_items, max_selected=source.max_selected)
+        for source in sources
+    }
 
 
 def collect_sources(
@@ -90,12 +100,12 @@ def _collect_source(source: SourceConfig) -> list[NormalizedItem]:
     if source.type == "rss":
         records = [
             item.to_dict()
-            for item in fetch_rss_items(source.url, limit=source.limit, timeout=source.timeout)
+            for item in fetch_rss_items(source.url, limit=source.max_items, timeout=source.timeout)
         ]
         return normalize_records(records, source_id=source.id, source_type=source.type)
 
     if source.type == "agentmail":
-        response = fetch_messages(limit=source.limit)
+        response = fetch_messages(limit=source.max_items)
         response = filter_agentmail_response(response, source.exclude_subject_prefixes)
         return normalize_records(response, source_id=source.id, source_type=source.type)
 
@@ -106,7 +116,7 @@ def _collect_rsshub_source(source: SourceConfig, base_url: str) -> list[Normaliz
     url = rsshub_route_url(source.url, base_url=base_url)
     records = [
         item.to_dict()
-        for item in fetch_rss_items(url, limit=source.limit, timeout=source.timeout)
+        for item in fetch_rss_items(url, limit=source.max_items, timeout=source.timeout)
     ]
     return normalize_records(records, source_id=source.id, source_type=source.type)
 
