@@ -6,6 +6,11 @@ on:
     # Avoid the top of the hour to reduce scheduling delays.
     - cron: "17 0 * * *"
   workflow_dispatch:
+    inputs:
+      test_recipient:
+        description: "Send only to this address with a [TEST] subject (configured recipients are ignored)."
+        required: false
+        default: ""
 
 permissions:
   contents: read
@@ -132,17 +137,22 @@ jobs:
       - name: Send email
         env:
           RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
-          DAILYNEWS_RECIPIENT: ${{ secrets.DAILYNEWS_RECIPIENT }}
-          DAILYNEWS_EXTRA_RECIPIENTS: ${{ secrets.DAILYNEWS_EXTRA_RECIPIENTS }}
+          DAILYNEWS_TEST_RECIPIENT: ${{ inputs.test_recipient }}
+          # In a test run the real recipients are not even passed to the step.
+          DAILYNEWS_RECIPIENT: ${{ !inputs.test_recipient && secrets.DAILYNEWS_RECIPIENT || '' }}
+          DAILYNEWS_EXTRA_RECIPIENTS: ${{ !inputs.test_recipient && secrets.DAILYNEWS_EXTRA_RECIPIENTS || '' }}
         run: |
-          if [[ -z "$RESEND_API_KEY" || -z "$DAILYNEWS_RECIPIENT" ]]; then
-            echo "::error::Missing RESEND_API_KEY or DAILYNEWS_RECIPIENT"
+          if [[ -z "$RESEND_API_KEY" ]]; then
+            echo "::error::Missing RESEND_API_KEY"
+            exit 1
+          fi
+          if [[ -z "$DAILYNEWS_TEST_RECIPIENT" && -z "$DAILYNEWS_RECIPIENT" ]]; then
+            echo "::error::Missing DAILYNEWS_RECIPIENT"
             exit 1
           fi
           uv run dailynews send-email \
             --brief output/brief.json \
-            --html output/brief.html \
-            --to "$DAILYNEWS_RECIPIENT"
+            --html output/brief.html
 
       - name: Upload run artifacts
         if: always()

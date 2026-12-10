@@ -3,6 +3,7 @@ from __future__ import annotations
 import argparse
 from datetime import datetime, timezone
 import json
+import os
 from pathlib import Path
 
 from dailynews.core.models import NormalizedItem, RankedItem
@@ -30,7 +31,7 @@ from dailynews.ingest.rsshub import (
 )
 from dailynews.llm.openrouter import OpenRouterClient
 from dailynews.normalize.items import normalize_records
-from dailynews.publish.email import EmailMessage, send_email
+from dailynews.publish.email import EmailMessage, resolve_delivery, send_email
 from dailynews.publish.email_renderer import email_subject, render_email
 from dailynews.rank.scoring import HotWord, rank_items
 from dailynews.summarize.brief import DailyBrief, summarize_with_fallback
@@ -113,7 +114,12 @@ def _main() -> None:
     send = subparsers.add_parser("send-email")
     send.add_argument("--brief", required=True)
     send.add_argument("--html", required=True)
-    send.add_argument("--to", required=True)
+    send.add_argument("--to", default=os.getenv("DAILYNEWS_RECIPIENT", ""))
+    send.add_argument(
+        "--test-recipient",
+        default=os.getenv("DAILYNEWS_TEST_RECIPIENT", ""),
+        help="Send only to this address (ignores --to and DAILYNEWS_EXTRA_RECIPIENTS) with a [TEST] subject.",
+    )
 
     args = parser.parse_args()
 
@@ -217,13 +223,13 @@ def _main() -> None:
             raise RuntimeError("Brief input must be a JSON object.")
         brief = DailyBrief.from_dict(payload)
         html = Path(args.html).read_text(encoding="utf-8")
-        response = send_email(
-            EmailMessage(
-                to=args.to,
-                subject=email_subject(brief),
-                html=html,
-            )
+        recipients, subject = resolve_delivery(
+            to=args.to,
+            extra=os.getenv("DAILYNEWS_EXTRA_RECIPIENTS"),
+            test_recipient=args.test_recipient,
+            subject=email_subject(brief),
         )
+        response = send_email(EmailMessage(to=",".join(recipients), subject=subject, html=html))
         print(json.dumps(response, indent=2))
 
 

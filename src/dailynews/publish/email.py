@@ -36,6 +36,29 @@ def parse_recipients(*values: str | None) -> list[str]:
     return recipients
 
 
+def resolve_delivery(
+    *,
+    to: str | None,
+    extra: str | None,
+    test_recipient: str | None,
+    subject: str,
+) -> tuple[list[str], str]:
+    """Return (recipients, subject) for a send.
+
+    A test recipient replaces every configured recipient, including the extra list,
+    and marks the subject with [TEST].
+    """
+    if (test_recipient or "").strip():
+        recipients = parse_recipients(test_recipient)
+        if len(recipients) != 1 or "@" not in recipients[0]:
+            raise RuntimeError("test_recipient must be exactly one email address.")
+        return recipients, f"[TEST] {subject}"
+    recipients = parse_recipients(to, extra)
+    if not recipients:
+        raise RuntimeError("No email recipients configured.")
+    return recipients, subject
+
+
 def send_email(
     message: EmailMessage,
     *,
@@ -46,7 +69,7 @@ def send_email(
     if not resolved_api_key:
         raise RuntimeError(f"Environment variable '{api_key_env}' is required.")
 
-    recipients = parse_recipients(message.to, os.getenv("DAILYNEWS_EXTRA_RECIPIENTS"))
+    recipients = parse_recipients(message.to)
     payload = {
         "from": f"{message.from_name} <{message.from_email}>",
         "to": recipients,
