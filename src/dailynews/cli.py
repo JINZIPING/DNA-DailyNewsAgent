@@ -19,7 +19,8 @@ from dailynews.core.stats import (
     stats_payload,
     update_health,
 )
-from dailynews.core.pipeline import prepare_items
+from dailynews.core.pipeline import prepare_items_with_window
+from dailynews.core.sent import load_sent, record_sent
 from dailynews.ingest.agentmail import fetch_messages, message_summaries
 from dailynews.ingest.collector import collect_sources, load_sources, source_caps
 from dailynews.ingest.rss import AI_ERA_RSS_URL, fetch_rss_items
@@ -108,6 +109,7 @@ def _main() -> None:
     )
     prepare.add_argument("--state", help="Cross-day source health state file (read and updated).")
     prepare.add_argument("--alert-after-days", type=int, default=DEFAULT_ALERT_AFTER_DAYS)
+    prepare.add_argument("--sent", help="Sent-URL history ({url: date}, 14 days); these URLs are excluded before ranking.")
     summarize = subparsers.add_parser("summarize")
     summarize.add_argument("--in", dest="input_path", required=True)
     summarize.add_argument("--out", dest="output_path", required=True)
@@ -124,6 +126,15 @@ def _main() -> None:
         "--test-recipient",
         default=os.getenv("DAILYNEWS_TEST_RECIPIENT", ""),
         help="Send only to this address (ignores --to and DAILYNEWS_EXTRA_RECIPIENTS) with a [TEST] subject.",
+    )
+
+    record = subparsers.add_parser("record-sent", help="Record the URLs of a sent brief so they are not sent again.")
+    record.add_argument("--brief", required=True)
+    record.add_argument("--state", required=True)
+    record.add_argument(
+        "--test-recipient",
+        default=os.getenv("DAILYNEWS_TEST_RECIPIENT", ""),
+        help="If set this was a test send: nothing is recorded.",
     )
 
     args = parser.parse_args()
@@ -183,7 +194,9 @@ def _main() -> None:
             stats=stats,
         )
         hot_words = _load_hot_words(args.hot_words)
-        ranked = prepare_items(
+        today = datetime.now(timezone.utc).date()
+        sent = load_sent(args.sent, today=today)
+        ranked, window_hours = prepare_items_with_window(
             items,
             since_hours=args.since_hours,
             fallback_hours=args.fallback_hours,
@@ -193,9 +206,11 @@ def _main() -> None:
             max_per_source=args.max_per_source,
             hot_words=hot_words or None,
             caps=source_caps(sources),
+            sent_urls=set(sent),
         )
+        print(f"Window used: {window_hours}h ({len(sent)} previously sent URLs excluded)")
         _write_json(args.out, [item.to_dict() for item in ranked])
-        _report_source_stats(stats, items, ranked, args)
+        _report_source_stats(stats, items, ranked, args, window_hours=window_hours)
         return
 
     if args.command == "summarize":
@@ -236,6 +251,22 @@ def _main() -> None:
         )
         response = send_email(EmailMessage(to=",".join(recipients), subject=subject, html=html))
         print(json.dumps(response, indent=2))
+        return
+
+    if args.command == "record-sent":
+        if args.test_recipient.strip():
+            print("Test send: sent history not updated.")
+            return
+        payload = _read_json(args.brief)
+        if not isinstance(payload, dict):
+            raise RuntimeError("Brief input must be a JSON object.")
+        brief = DailyBrief.from_dict(payload)
+        sent = record_sent(
+            args.state,
+            [story.source_url for story in brief.stories],
+            today=datetime.now(timezone.utc).date(),
+        )
+        print(f"Recorded {len(brief.stories)} sent URLs; history holds {len(sent)}.")
 
 
 def _report_source_stats(
@@ -243,6 +274,8 @@ def _report_source_stats(
     items: list[NormalizedItem],
     ranked: list[RankedItem],
     args: argparse.Namespace,
+    *,
+    window_hours: int,
 ) -> None:
     fill_counts(stats, items, ranked)
     if args.state:
@@ -252,10 +285,13 @@ def _report_source_stats(
     for alert in alerts(stats, alert_after_days=args.alert_after_days):
         print(f"::warning::Source alert: {alert}")
     if args.stats_out:
-        _write_json(args.stats_out, stats_payload(stats, alert_after_days=args.alert_after_days))
+        _write_json(
+            args.stats_out,
+            stats_payload(stats, alert_after_days=args.alert_after_days, window_hours=window_hours),
+        )
         _write_text(
             str(Path(args.stats_out).with_suffix(".md")),
-            format_summary(stats, alert_after_days=args.alert_after_days),
+            format_summary(stats, alert_after_days=args.alert_after_days, window_hours=window_hours),
         )
 
 

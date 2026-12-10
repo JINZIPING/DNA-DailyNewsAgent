@@ -5,6 +5,7 @@ from collections import Counter, defaultdict
 from dataclasses import dataclass
 
 from dailynews.core.models import NormalizedItem, RankedItem
+from dailynews.core.sent import exclude_sent
 from dailynews.rank.scoring import HotWord, rank_items
 
 
@@ -44,10 +45,43 @@ def prepare_items(
     max_per_source: int = 3,
     hot_words: list[HotWord] | None = None,
     caps: dict[str, SourceCaps] | None = None,
+    sent_urls: set[str] | None = None,
 ) -> list[RankedItem]:
+    return prepare_items_with_window(
+        items,
+        since_hours=since_hours,
+        fallback_hours=fallback_hours,
+        min_items=min_items,
+        min_sources=min_sources,
+        limit=limit,
+        max_per_source=max_per_source,
+        hot_words=hot_words,
+        caps=caps,
+        sent_urls=sent_urls,
+    )[0]
+
+
+def prepare_items_with_window(
+    items: list[NormalizedItem],
+    *,
+    since_hours: int,
+    fallback_hours: int = 72,
+    min_items: int = 3,
+    min_sources: int = 2,
+    limit: int,
+    max_per_source: int = 3,
+    hot_words: list[HotWord] | None = None,
+    caps: dict[str, SourceCaps] | None = None,
+    sent_urls: set[str] | None = None,
+) -> tuple[list[RankedItem], int]:
+    """Like prepare_items, also returning the window (hours) that produced the selection.
+
+    URLs already sent are dropped first, so they cannot appear in any window.
+    """
     caps = caps or {}
-    items = apply_max_items(items, caps)
+    items = apply_max_items(exclude_sent(items, sent_urls or set()), caps)
     selected: list[RankedItem] = []
+    window = since_hours
     for window in widening_windows(since_hours, fallback_hours):
         selected = _rank_and_select(
             filter_recent(items, since_hours=window),
@@ -59,7 +93,7 @@ def prepare_items(
         )
         if _meets_minimums(selected, min_items=min_items, min_sources=min_sources):
             break
-    return selected
+    return selected, window
 
 
 def widening_windows(since_hours: int, fallback_hours: int, step_hours: int = 24) -> list[int]:

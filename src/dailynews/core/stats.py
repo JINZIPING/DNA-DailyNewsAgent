@@ -84,9 +84,12 @@ def save_state(path: str, state: dict[str, Any]) -> None:
     output.write_text(json.dumps(state, indent=2, sort_keys=True) + "\n", encoding="utf-8")
 
 
-def stats_payload(stats: dict[str, SourceStat], *, alert_after_days: int) -> dict[str, Any]:
+def stats_payload(
+    stats: dict[str, SourceStat], *, alert_after_days: int, window_hours: int | None = None
+) -> dict[str, Any]:
     return {
         "generated_at": datetime.now(timezone.utc).isoformat(),
+        "window_hours": window_hours,
         "alert_after_days": alert_after_days,
         "sources": [asdict(stat) for stat in stats.values()],
         "alerts": alerts(stats, alert_after_days=alert_after_days),
@@ -107,8 +110,12 @@ def format_table(stats: dict[str, SourceStat]) -> str:
     return "\n".join(lines)
 
 
-def format_summary(stats: dict[str, SourceStat], *, alert_after_days: int) -> str:
+def format_summary(
+    stats: dict[str, SourceStat], *, alert_after_days: int, window_hours: int | None = None
+) -> str:
     parts = ["## Source stats", ""]
+    if window_hours is not None:
+        parts += [f"Window used: {window_hours}h", ""]
     for line in alerts(stats, alert_after_days=alert_after_days):
         parts.append(f"> [!WARNING]\n> {line}\n")
     parts.append(format_table(stats))

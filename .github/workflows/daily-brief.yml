@@ -65,15 +65,18 @@ jobs:
       - name: Pull RSSHub image
         run: docker pull diygod/rsshub:chromium-bundled
 
-      # Cross-day source health (consecutive zero-item days). Each run saves a new cache entry;
-      # restore-keys picks the newest one, so the state rolls forward day by day.
-      - name: Restore source health state
+      # Cross-day state (source health + sent URLs) lives in state/ and is carried in actions/cache.
+      # Cache keys are immutable, so every save uses a new key (run id, attempt, stage). Restore
+      # never hits its own key and falls back to restore-keys, which returns the most recently
+      # created entry with the prefix: the previous run's post-send save, or its pre-send save
+      # if that run failed before sending.
+      - name: Restore state
         uses: actions/cache/restore@v6
         with:
           path: state/
-          key: source-health-${{ github.run_id }}-${{ github.run_attempt }}
+          key: dna-state-${{ github.run_id }}-${{ github.run_attempt }}-restore
           restore-keys: |
-            source-health-
+            dna-state-
 
       - name: Prepare ranked stories
         run: |
@@ -89,14 +92,15 @@ jobs:
             --out output/ranked.json \
             --stats-out output/source-stats.json \
             --state state/source-health.json \
+            --sent state/sent.json \
             --alert-after-days 3
 
-      - name: Save source health state
+      - name: Save state (before send)
         if: always() && hashFiles('state/source-health.json') != ''
         uses: actions/cache/save@v6
         with:
           path: state/
-          key: source-health-${{ github.run_id }}-${{ github.run_attempt }}
+          key: dna-state-${{ github.run_id }}-${{ github.run_attempt }}-pre
 
       - name: Publish source stats to job summary
         if: always() && hashFiles('output/source-stats.md') != ''
@@ -156,6 +160,22 @@ jobs:
           uv run dailynews send-email \
             --brief output/brief.json \
             --html output/brief.html
+
+      # Runs after a successful send only. record-sent itself refuses to write in a test run.
+      - name: Record sent URLs
+        env:
+          DAILYNEWS_TEST_RECIPIENT: ${{ inputs.test_recipient }}
+        run: |
+          uv run dailynews record-sent \
+            --brief output/brief.json \
+            --state state/sent.json
+
+      - name: Save state (after send)
+        if: success() && !inputs.test_recipient
+        uses: actions/cache/save@v6
+        with:
+          path: state/
+          key: dna-state-${{ github.run_id }}-${{ github.run_attempt }}-post
 
       - name: Upload run artifacts
         if: always()
