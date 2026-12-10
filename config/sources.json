@@ -117,13 +117,37 @@
       "max_selected": 2
     },
     {
-      "id": "anthropic-engineering-mirror",
+      "id": "claude-dev-blog",
       "type": "rss",
-      "name": "Anthropic Engineering",
-      "url": "https://raw.githubusercontent.com/Olshansk/rss-feeds/main/feeds/feed_anthropic_engineering.xml",
+      "name": "Anthropic Engineering (claude.dev)",
+      "url": "https://claude.dev/rss.xml",
       "enabled": true,
       "max_items": 10,
       "max_selected": 1
+    },
+    {
+      "id": "claude-changelog-mirror",
+      "type": "rss",
+      "name": "Claude Changelog (mirror)",
+      "url": "https://raw.githubusercontent.com/Olshansk/rss-feeds/main/feeds/feed_claude_changelog.xml",
+      "enabled": true,
+      "max_items": 10,
+      "max_selected": 1
+    },
+    {
+      "id": "tavily-search",
+      "type": "tavily",
+      "name": "Tavily Search",
+      "enabled": true,
+      "max_selected": 2,
+      "include_domains": ["thenewstack.io", "infoq.com", "arstechnica.com", "techcrunch.com", "simonwillison.net", "anthropic.com", "claude.dev", "openai.com", "github.blog", "blog.langchain.com", "lwn.net", "firecracker-microvm.github.io"],
+      "queries": [
+        { "query": "Anthropic alignment science blog", "include_domains": ["alignment.anthropic.com"], "max_items": 5 },
+        { "query": "AI agent sandbox microVM isolation", "topic": "news", "max_items": 5 },
+        { "query": "Model Context Protocol MCP", "topic": "news", "max_items": 5 },
+        { "query": "AI agent harness design", "topic": "news", "max_items": 5 },
+        { "query": "managed agents", "topic": "news", "max_items": 5 }
+      ]
     },
     {
       "id": "anthropic-research-mirror",

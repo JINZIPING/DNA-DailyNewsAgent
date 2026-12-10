@@ -27,10 +27,11 @@ jobs:
       AGENTMAIL_API_KEY: ${{ secrets.AGENTMAIL_API_KEY }}
       AGENTMAIL_INBOX_ID: ${{ secrets.AGENTMAIL_INBOX_ID }}
       RSSHUB_GITHUB_ACCESS_TOKEN: ${{ secrets.RSSHUB_GITHUB_ACCESS_TOKEN }}
+      TAVILY_API_KEY: ${{ secrets.TAVILY_API_KEY }}
       OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
       OPENROUTER_BASE_URL: ${{ secrets.OPENROUTER_BASE_URL }}
       OPENROUTER_MODEL: ${{ secrets.OPENROUTER_MODEL }}
-      BRIEF_LIMIT: 9
+      BRIEF_LIMIT: 12
 
     steps:
       - name: Check out repository

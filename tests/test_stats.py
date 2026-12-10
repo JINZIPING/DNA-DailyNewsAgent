@@ -24,7 +24,7 @@ class CollectStatsTest(unittest.TestCase):
             SourceConfig(id="off", type="rss", name="Off", url="https://off", enabled=False),
         ]
 
-        def fake_collect(source):
+        def fake_collect(source, *args):
             if source.id == "bad":
                 raise RuntimeError("boom " + "<p>" * 500)
             return [make_item(source.id, i) for i in range(3)]

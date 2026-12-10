@@ -57,7 +57,7 @@ dailynews prepare \
   --min-items 7 \
   --min-sources 2 \
   --max-per-source 3 \
-  --limit 9 \
+  --limit 12 \
   --out output/ranked.json \
   --stats-out output/source-stats.json \
   --state state/source-health.json
@@ -66,7 +66,7 @@ dailynews prepare \
 Generate and send the email:
 
 ```bash
-dailynews summarize --in output/ranked.json --out output/brief.json --max-items 9
+dailynews summarize --in output/ranked.json --out output/brief.json --max-items 12
 dailynews render-email --in output/brief.json --out output/brief.html --stats output/source-stats.json
 dailynews send-email --brief output/brief.json --html output/brief.html --to "$DAILYNEWS_RECIPIENT"
 ```
@@ -102,6 +102,7 @@ Supported source types:
 - `rss`: direct RSS 2.0 or Atom feed.
 - `rsshub`: starts a temporary local RSSHub Docker container and fetches the route.
 - `agentmail`: reads inbound newsletter messages from AgentMail.
+- `tavily`: runs the `queries` of the source against the [Tavily Search API](https://docs.tavily.com/documentation/api-reference/endpoint/search) (basic depth, last day). Each query sets `max_items`, and optionally `topic` (`general` or `news`) and `include_domains`. At most 15 queries may be enabled in total, one credit each, to stay inside the free tier. Without `TAVILY_API_KEY` the source is skipped with one log line.
 
 Human-readable source notes live in [`docs/sources.md`](./docs/sources.md).
 
@@ -147,6 +148,7 @@ OPENROUTER_API_KEY
 OPENROUTER_BASE_URL
 OPENROUTER_MODEL
 DAILYNEWS_RECIPIENT
+TAVILY_API_KEY               (optional, enables the tavily source)
 DAILYNEWS_EXTRA_RECIPIENTS   (optional, comma-separated)
 ```
 

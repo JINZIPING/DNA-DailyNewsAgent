@@ -28,10 +28,9 @@ class OpenRouterClient:
                 {"role": "system", "content": system_prompt},
                 {"role": "user", "content": user_prompt},
             ],
-            "reasoning": {"enabled": False},
+            "reasoning": {"effort": "low"},
             "response_format": {"type": "json_object"},
-            "temperature": 0.2,
-            "max_tokens": 3200,
+            "max_tokens": 8000,
         }
         api_request = request.Request(
             f"{self.base_url}/chat/completions",
@@ -55,14 +54,30 @@ class OpenRouterClient:
         except TimeoutError as exc:
             raise RuntimeError("OpenRouter request timed out.") from exc
 
-        content = response_payload["choices"][0]["message"].get("content")
+        choice = response_payload["choices"][0]
+        usage = response_payload.get("usage")
+        if not isinstance(usage, dict):
+            usage = {}
+        details = usage.get("completion_tokens_details")
+        reasoning_tokens = details.get("reasoning_tokens") if isinstance(details, dict) else None
+        print(
+            f"OpenRouter usage: prompt={usage.get('prompt_tokens')} completion={usage.get('completion_tokens')} "
+            f"reasoning={reasoning_tokens} finish_reason={choice.get('finish_reason')}"
+        )
+        if choice.get("finish_reason") == "length":
+            raise RuntimeError("OpenRouter response was cut off by max_tokens.")
+        content = choice["message"].get("content")
         if not content:
             raise RuntimeError("OpenRouter returned no visible content.")
         try:
-            result = json.loads(content)
+            result = _parse_json_object(content)
         except json.JSONDecodeError as exc:
             raise RuntimeError("OpenRouter returned invalid JSON.") from exc
         if not isinstance(result, dict):
             raise RuntimeError("OpenRouter JSON response must be an object.")
         return result
 
+
+def _parse_json_object(content: str) -> object:
+    start, end = content.find("{"), content.rfind("}")
+    return json.loads(content[start : end + 1] if 0 <= start < end else content)

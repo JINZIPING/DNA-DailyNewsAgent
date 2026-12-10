@@ -31,7 +31,8 @@ SOURCE_WEIGHTS = {
     "openai-news": 25,
     "anthropic-research-rsshub": 25,
     "anthropic-news-mirror": 24,
-    "anthropic-engineering-mirror": 22,
+    "claude-dev-blog": 22,
+    "claude-changelog-mirror": 16,
     "anthropic-research-mirror": 25,
     "google-deepmind": 22,
     "hugging-face-blog": 20,
@@ -46,6 +47,7 @@ SOURCE_WEIGHTS = {
     "langchain-blog": 14,
     "agentmail-inbox": 12,
     "simon-willison": 12,
+    "tavily-search": 10,
 }
 
 
@@ -132,5 +134,8 @@ def _contains_keyword(haystack: str, keyword: str) -> bool:
         return False
     # Not \b: CJK characters count as word characters, so \b never matches inside Chinese text
     # (neither "openai" in "OpenAI发布" nor a Chinese term like "大模型").
-    pattern = r"(?<![a-z0-9])" + re.escape(normalized).replace(r"\ ", r"\s+") + r"(?![a-z0-9])"
+    # A space or hyphen in the keyword matches either ("tool use" finds "tool-use"), and an
+    # optional plural suffix is allowed ("sandbox" finds "sandboxes"), so one entry covers all forms.
+    words = (re.escape(word) for word in re.split(r"[\s-]+", normalized))
+    pattern = r"(?<![a-z0-9])" + r"[\s-]+".join(words) + r"(?:e?s)?(?![a-z0-9])"
     return bool(re.search(pattern, haystack))

@@ -1,7 +1,10 @@
 import io
+import json
 import unittest
 from unittest import mock
 
+from dailynews.llm import openrouter
+from dailynews.llm.openrouter import OpenRouterClient
 from dailynews.summarize.brief import FALLBACK_HEADLINE, summarize_with_fallback
 
 from helpers import make_item
@@ -61,6 +64,41 @@ class SummarizeFallbackTest(unittest.TestCase):
     def test_no_records_still_raises(self) -> None:
         with self.assertRaises(RuntimeError):
             summarize_with_fallback([], lambda: FakeClient(error=RuntimeError("x")))
+
+
+class OpenRouterResponseTest(unittest.TestCase):
+    def reply(self, content, finish_reason="stop"):
+        response = mock.MagicMock()
+        response.__enter__.return_value.read.return_value = json.dumps(
+            {"choices": [{"finish_reason": finish_reason, "message": {"content": content}}]}
+        ).encode()
+        return response
+
+    def client(self):
+        return OpenRouterClient(api_key="k", model="anthropic/claude-sonnet-5.5")
+
+    def test_parses_json_inside_fences_and_prose(self) -> None:
+        content = 'Here is the brief:\n```json\n{"headline": "h", "stories": []}\n```\nDone.'
+        with mock.patch.object(openrouter.request, "urlopen", return_value=self.reply(content)):
+            self.assertEqual(self.client().generate_json("s", "u"), {"headline": "h", "stories": []})
+
+    def test_truncated_reply_is_an_error_even_if_the_json_parses(self) -> None:
+        with mock.patch.object(openrouter.request, "urlopen", return_value=self.reply('{"stories": []}', "length")):
+            with self.assertRaisesRegex(RuntimeError, "max_tokens"):
+                self.client().generate_json("s", "u")
+
+    def test_malformed_usage_does_not_break_summarize(self) -> None:
+        response = mock.MagicMock()
+        response.__enter__.return_value.read.return_value = json.dumps(
+            {
+                "choices": [{"finish_reason": "stop", "message": {"content": '{"headline": "h"}'}}],
+                "usage": {"prompt_tokens": 1, "completion_tokens_details": "n/a"},
+            }
+        ).encode()
+        with mock.patch.object(openrouter.request, "urlopen", return_value=response), mock.patch(
+            "builtins.print"
+        ):
+            self.assertEqual(self.client().generate_json("s", "u"), {"headline": "h"})
 
 
 if __name__ == "__main__":

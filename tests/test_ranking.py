@@ -24,6 +24,15 @@ class HotWordMatchTest(unittest.TestCase):
         self.assertFalse(any("hot words" in r for r in self.score_reasons("Daily mail", "ai")))
         self.assertFalse(any("hot words" in r for r in self.score_reasons("Gemini-based tools", "gem")))
 
+    def test_hyphen_space_and_plural_forms_match(self) -> None:
+        self.assertIn("hot words tool use +5", self.score_reasons("Tool-use evals for agents", "tool use"))
+        self.assertIn("hot words multi-agent +5", self.score_reasons("Multi agent systems", "multi-agent"))
+        self.assertIn("hot words sandbox +5", self.score_reasons("Running code in sandboxes", "sandbox"))
+        self.assertIn("hot words agent harness +5", self.score_reasons("Unhobbling agent harnesses", "agent harness"))
+
+    def test_bare_word_does_not_match_inside_a_longer_word(self) -> None:
+        self.assertFalse(any("hot words" in r for r in self.score_reasons("A sandboxed runtime", "sandbox")))
+
 
 class SourceConfigTest(unittest.TestCase):
     def test_sources_follow_the_review(self) -> None:
@@ -70,11 +79,8 @@ class DedupeTest(unittest.TestCase):
 
 
 class AnthropicMirrorsTest(unittest.TestCase):
-    def test_engineering_enabled_and_research_mirror_is_disabled_fallback(self) -> None:
+    def test_research_mirror_is_disabled_fallback(self) -> None:
         sources = {s.id: s for s in load_sources(str(ROOT / "config" / "sources.json"))}
 
-        self.assertTrue(sources["anthropic-engineering-mirror"].enabled)
-        self.assertEqual(sources["anthropic-engineering-mirror"].max_selected, 1)
-        self.assertEqual(SOURCE_WEIGHTS["anthropic-engineering-mirror"], 22)
         self.assertFalse(sources["anthropic-research-mirror"].enabled)
         self.assertTrue(sources["anthropic-research-rsshub"].enabled)

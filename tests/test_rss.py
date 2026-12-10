@@ -49,7 +49,7 @@ class ParseFeedTest(unittest.TestCase):
         self.assertEqual(first.categories, ["ai", "mcp"])
         self.assertEqual(first.source, "Simon Willison's Weblog")
         self.assertEqual(second.url, "https://github.com/anthropics/claude-code/releases/tag/v2.1.0")
-        self.assertEqual(second.published_at, "2026-12-09T00:00:00Z")
+        self.assertEqual(second.published_at, "2026-12-09T23:59:59+00:00")
         self.assertEqual(second.summary, "Fix")
 
     def test_atom_respects_limit(self) -> None:
@@ -61,6 +61,31 @@ class ParseFeedTest(unittest.TestCase):
         self.assertEqual([item.title for item in items], ["Hello"])
         self.assertEqual(items[0].published_at, "2026-12-09T18:00:00+00:00")
         self.assertEqual(items[0].source, "OpenAI News")
+
+    def test_date_only_timestamps_mean_the_end_of_that_day(self) -> None:
+        rss = (
+            '<rss version="2.0"><channel><title>T</title>'
+            "<item><title>Midnight</title><link>https://example.com/a</link>"
+            "<pubDate>Wed, 09 Dec 2026 00:00:00 +0000</pubDate></item>"
+            "<item><title>Timed</title><link>https://example.com/b</link>"
+            "<pubDate>Wed, 09 Dec 2026 00:05:00 +0000</pubDate></item>"
+            "</channel></rss>"
+        )
+        atom = (
+            '<feed xmlns="http://www.w3.org/2005/Atom"><title>T</title>'
+            '<entry><title>Bare date</title><link href="https://example.com/c"/><published>2026-12-09</published></entry>'
+            '<entry><title>Timed</title><link href="https://example.com/d"/><published>2026-12-09T00:05:00Z</published></entry>'
+            "</feed>"
+        )
+
+        self.assertEqual(
+            [item.published_at for item in parse_feed(rss)],
+            ["2026-12-09T23:59:59+00:00", "2026-12-09T00:05:00+00:00"],
+        )
+        self.assertEqual(
+            [item.published_at for item in parse_feed(atom)],
+            ["2026-12-09T23:59:59+00:00", "2026-12-09T00:05:00Z"],
+        )
 
 
 if __name__ == "__main__":
