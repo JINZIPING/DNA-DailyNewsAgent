@@ -1,11 +1,14 @@
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime, timezone
 import json
+import sys
 from typing import Any
 
 from dailynews.core.models import NormalizedItem
+from dailynews.core.retry import truncate
 from dailynews.llm.openrouter import OpenRouterClient
 
 
@@ -130,3 +133,44 @@ def summarize_ranked_items(
         generated_at=datetime.now(timezone.utc).isoformat(),
     )
 
+
+
+FALLBACK_HEADLINE = "Today's AI headlines"
+FALLBACK_SUMMARY = "AI summaries are unavailable today, so this brief lists the top stories with their source excerpts."
+
+
+def summarize_with_fallback(
+    records: list[dict[str, Any]],
+    client_factory: Callable[[], OpenRouterClient] = OpenRouterClient,
+    *,
+    max_items: int = 8,
+) -> DailyBrief:
+    """Summarize with the LLM; if it fails after retries, return a headline-only brief instead of nothing."""
+    try:
+        return summarize_ranked_items(records, client_factory(), max_items=max_items)
+    except Exception as exc:
+        if not records:
+            raise
+        print(f"::warning::LLM summary failed, sending headline list: {truncate(str(exc))}", file=sys.stderr)
+        return headline_brief(records, max_items=max_items)
+
+
+def headline_brief(records: list[dict[str, Any]], *, max_items: int = 8) -> DailyBrief:
+    selected = [NormalizedItem.from_dict(record) for record in records[:max_items]]
+    return DailyBrief(
+        headline=FALLBACK_HEADLINE,
+        executive_summary=FALLBACK_SUMMARY,
+        stories=[
+            BriefStory(
+                id=item.id,
+                title=item.title,
+                summary=truncate(item.summary or item.content, 280),
+                why_it_matters="",
+                source_name=item.source_name,
+                source_url=item.url,
+                published_at=item.published_at,
+            )
+            for item in selected
+        ],
+        generated_at=datetime.now(timezone.utc).isoformat(),
+    )

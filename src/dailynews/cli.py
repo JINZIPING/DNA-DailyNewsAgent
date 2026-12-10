@@ -33,7 +33,7 @@ from dailynews.normalize.items import normalize_records
 from dailynews.publish.email import EmailMessage, send_email
 from dailynews.publish.email_renderer import email_subject, render_email
 from dailynews.rank.scoring import HotWord, rank_items
-from dailynews.summarize.brief import DailyBrief, summarize_ranked_items
+from dailynews.summarize.brief import DailyBrief, summarize_with_fallback
 
 
 def main() -> None:
@@ -190,9 +190,9 @@ def _main() -> None:
     if args.command == "summarize":
         records = _read_json(args.input_path)
         raw_items = records if isinstance(records, list) else []
-        brief = summarize_ranked_items(
+        brief = summarize_with_fallback(
             [dict(item) for item in raw_items if isinstance(item, dict)],
-            OpenRouterClient(),
+            OpenRouterClient,
             max_items=args.max_items,
         )
         _write_json(args.output_path, brief.to_dict())
