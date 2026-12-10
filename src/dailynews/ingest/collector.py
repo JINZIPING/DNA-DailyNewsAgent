@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 import json
 from pathlib import Path
 import sys
@@ -117,7 +117,9 @@ def _collect_source(source: SourceConfig) -> list[NormalizedItem]:
             item.to_dict()
             for item in fetch_rss_items(source.url, limit=source.max_items, timeout=source.timeout)
         ]
-        return normalize_records(records, source_id=source.id, source_type=source.type)
+        return _with_configured_name(
+            normalize_records(records, source_id=source.id, source_type=source.type), source
+        )
 
     if source.type == "agentmail":
         response = fetch_messages(limit=source.max_items)
@@ -133,7 +135,14 @@ def _collect_rsshub_source(source: SourceConfig, base_url: str) -> list[Normaliz
         item.to_dict()
         for item in fetch_rss_items(url, limit=source.max_items, timeout=source.timeout)
     ]
-    return normalize_records(records, source_id=source.id, source_type=source.type)
+    return _with_configured_name(
+        normalize_records(records, source_id=source.id, source_type=source.type), source
+    )
+
+
+def _with_configured_name(items: list[NormalizedItem], source: SourceConfig) -> list[NormalizedItem]:
+    """Show the configured source name, not the feed's own channel title (e.g. 'AI')."""
+    return [replace(item, source_name=source.name) for item in items]
 
 
 def _report_source_error(source: SourceConfig, error: Exception) -> str:

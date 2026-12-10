@@ -56,6 +56,20 @@ class CollectStatsTest(unittest.TestCase):
         self.assertEqual((stats["b"].after_dedupe, stats["b"].selected), (2, 2))
 
 
+class SourceNameTest(unittest.TestCase):
+    FEED = """<rss version="2.0"><channel><title>AI</title>
+      <item><title>Story</title><link>https://example.com/s</link>
+      <pubDate>Wed, 09 Dec 2026 18:00:00 GMT</pubDate></item></channel></rss>"""
+
+    def test_items_use_configured_source_name_not_feed_title(self) -> None:
+        sources = [SourceConfig(id="google-ai-blog", type="rss", name="Google AI Blog", url="https://x/feed")]
+
+        with mock.patch("dailynews.ingest.rss._fetch_text", return_value=self.FEED):
+            items = collect_sources(sources)
+
+        self.assertEqual([item.source_name for item in items], ["Google AI Blog"])
+
+
 class HealthStateTest(unittest.TestCase):
     def test_zero_streak_counts_consecutive_days(self) -> None:
         state: dict = {}
