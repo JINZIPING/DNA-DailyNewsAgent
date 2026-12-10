@@ -32,8 +32,17 @@ class RssItem:
         }
 
 
+ATOM_NS = "{http://www.w3.org/2005/Atom}"
+
+
 def fetch_rss_items(url: str, *, limit: int = 25, timeout: int = 20) -> list[RssItem]:
-    root = ET.fromstring(_fetch_text(url, timeout=timeout))
+    return parse_feed(_fetch_text(url, timeout=timeout), url=url, limit=limit)
+
+
+def parse_feed(text: str, *, url: str = "", limit: int = 25) -> list[RssItem]:
+    root = ET.fromstring(text)
+    if root.tag == f"{ATOM_NS}feed":
+        return _parse_atom(root, url=url, limit=limit)
     channel = root.find("channel")
     if channel is None:
         return []
@@ -59,6 +68,42 @@ def fetch_rss_items(url: str, *, limit: int = 25, timeout: int = 20) -> list[Rss
         if len(items) >= limit:
             break
     return items
+
+
+def _parse_atom(feed: ET.Element, *, url: str, limit: int) -> list[RssItem]:
+    source = _clean_html(_text(feed, f"{ATOM_NS}title")) or url
+    items: list[RssItem] = []
+    for entry in feed.findall(f"{ATOM_NS}entry"):
+        entry_url = _atom_link(entry)
+        if not entry_url:
+            continue
+        summary = _clean_html(_text(entry, f"{ATOM_NS}summary") or _text(entry, f"{ATOM_NS}content"))
+        title = _clean_html(_text(entry, f"{ATOM_NS}title")) or _derive_title(summary) or entry_url
+        items.append(
+            RssItem(
+                title=title,
+                url=entry_url,
+                published_at=_text(entry, f"{ATOM_NS}published") or _text(entry, f"{ATOM_NS}updated"),
+                summary=summary,
+                categories=[
+                    category.get("term", "").strip()
+                    for category in entry.findall(f"{ATOM_NS}category")
+                    if category.get("term", "").strip()
+                ],
+                source=source,
+            )
+        )
+        if len(items) >= limit:
+            break
+    return items
+
+
+def _atom_link(entry: ET.Element) -> str:
+    links = entry.findall(f"{ATOM_NS}link")
+    for link in links:
+        if link.get("rel", "alternate") == "alternate" and link.get("href"):
+            return link.get("href", "").strip()
+    return next((link.get("href", "").strip() for link in links if link.get("href")), "")
 
 
 def _fetch_text(url: str, *, timeout: int = 20) -> str:
