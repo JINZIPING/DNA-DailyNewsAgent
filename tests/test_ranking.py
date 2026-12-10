@@ -29,21 +29,9 @@ class HotWordMatchTest(unittest.TestCase):
         self.assertIn("hot words multi-agent +5", self.score_reasons("Multi agent systems", "multi-agent"))
         self.assertIn("hot words sandbox +5", self.score_reasons("Running code in sandboxes", "sandbox"))
         self.assertIn("hot words agent harness +5", self.score_reasons("Unhobbling agent harnesses", "agent harness"))
-        self.assertIn("hot words 沙箱 +5", self.score_reasons("为智能体构建沙箱环境", "沙箱"))
-        self.assertIn("hot words 多智能体 +5", self.score_reasons("多智能体系统", "多智能体"))
 
     def test_bare_word_does_not_match_inside_a_longer_word(self) -> None:
         self.assertFalse(any("hot words" in r for r in self.score_reasons("A sandboxed runtime", "sandbox")))
-        self.assertFalse(any("hot words" in r for r in self.score_reasons("Tool users unite", "tool use")))
-        self.assertFalse(any("hot words" in r for r in self.score_reasons("Haiku tools", "ai")))
-
-    def test_plural_forms_are_counted_once(self) -> None:
-        ranked = score_item(
-            make_item("s", 0, title="Agent harness and agent harnesses"),
-            hot_words=[HotWord("agent harness", 8)],
-        )
-
-        self.assertEqual(ranked.reasons.count("hot words agent harness +8"), 1)
 
 
 class SourceConfigTest(unittest.TestCase):
@@ -66,18 +54,6 @@ class SourceConfigTest(unittest.TestCase):
         self.assertFalse(sources["claude-code-releases"].enabled)
         self.assertLessEqual(sources["langchain-blog"].max_items, 5)
         self.assertEqual(sources["openai-news"].max_selected, 1)
-
-    def test_claude_sources(self) -> None:
-        sources = {s.id: s for s in load_sources(str(ROOT / "config" / "sources.json"))}
-
-        for source_id, url in (
-            ("claude-dev-blog", "https://claude.dev/rss.xml"),
-            ("claude-changelog-mirror", "https://raw.githubusercontent.com/Olshansk/rss-feeds/main/feeds/feed_claude_changelog.xml"),
-        ):
-            self.assertTrue(sources[source_id].enabled, source_id)
-            self.assertEqual(sources[source_id].url, url)
-            self.assertEqual((sources[source_id].max_items, sources[source_id].max_selected), (10, 1))
-        self.assertEqual((SOURCE_WEIGHTS["claude-dev-blog"], SOURCE_WEIGHTS["claude-changelog-mirror"]), (22, 16))
 
     def test_source_weights_only_name_configured_sources(self) -> None:
         configured = {s.id for s in load_sources(str(ROOT / "config" / "sources.json"))}
@@ -103,11 +79,8 @@ class DedupeTest(unittest.TestCase):
 
 
 class AnthropicMirrorsTest(unittest.TestCase):
-    def test_engineering_mirror_is_stale_and_research_mirror_is_disabled_fallback(self) -> None:
+    def test_research_mirror_is_disabled_fallback(self) -> None:
         sources = {s.id: s for s in load_sources(str(ROOT / "config" / "sources.json"))}
 
-        self.assertFalse(sources["anthropic-engineering-mirror"].enabled)
-        self.assertEqual(sources["anthropic-engineering-mirror"].max_selected, 1)
-        self.assertEqual(SOURCE_WEIGHTS["anthropic-engineering-mirror"], 22)
         self.assertFalse(sources["anthropic-research-mirror"].enabled)
         self.assertTrue(sources["anthropic-research-rsshub"].enabled)

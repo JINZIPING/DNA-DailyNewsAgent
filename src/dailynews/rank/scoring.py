@@ -31,7 +31,6 @@ SOURCE_WEIGHTS = {
     "openai-news": 25,
     "anthropic-research-rsshub": 25,
     "anthropic-news-mirror": 24,
-    "anthropic-engineering-mirror": 22,
     "claude-dev-blog": 22,
     "claude-changelog-mirror": 16,
     "anthropic-research-mirror": 25,
@@ -48,7 +47,7 @@ SOURCE_WEIGHTS = {
     "langchain-blog": 14,
     "agentmail-inbox": 12,
     "simon-willison": 12,
-    "tavily-search": 14,
+    "tavily-search": 10,
 }
 
 

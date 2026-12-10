@@ -35,9 +35,8 @@
     { "term": "tool calling", "weight": 6 },
     { "term": "async tools", "weight": 6 },
     { "term": "agent memory", "weight": 6 },
-    { "term": "智能体基础设施", "weight": 8 },
+    { "term": "智能体基础设施", "weight": 4 },
     { "term": "上下文工程", "weight": 7 },
-    { "term": "沙箱", "weight": 6 },
-    { "term": "多智能体", "weight": 6 }
+    { "term": "沙箱", "weight": 6 }
   ]
 }

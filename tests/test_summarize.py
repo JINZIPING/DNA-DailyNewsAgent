@@ -66,10 +66,6 @@ class SummarizeFallbackTest(unittest.TestCase):
             summarize_with_fallback([], lambda: FakeClient(error=RuntimeError("x")))
 
 
-if __name__ == "__main__":
-    unittest.main()
-
-
 class OpenRouterResponseTest(unittest.TestCase):
     def reply(self, content, finish_reason="stop"):
         response = mock.MagicMock()
